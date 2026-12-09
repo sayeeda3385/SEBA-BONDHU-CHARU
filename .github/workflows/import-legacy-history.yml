@@ -50,7 +50,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git fetch --no-tags https://github.com/sayeeda3385/---SEBA-BONDHU-CHARU-.git \
+          AUTH=$(printf 'x-access-token:%s' "$LEGACY_IMPORT_TOKEN" | base64 -w0)
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH" fetch --no-tags https://github.com/sayeeda3385/---SEBA-BONDHU-CHARU-.git \
             '+refs/heads/*:refs/remotes/legacy/*' \
             '+refs/pull/*/head:refs/remotes/legacy-pr/*'
 
