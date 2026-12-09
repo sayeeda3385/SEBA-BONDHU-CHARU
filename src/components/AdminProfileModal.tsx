@@ -1,0 +1,161 @@
+import { BadgeCheck, MapPin, Phone, Save, Store, UserRound, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { api } from '../lib/api';
+import type { ProviderProfile, UserAccount, ServiceCategory } from '../lib/types';
+
+interface AdminProfileModalProps {
+  user: UserAccount | null;
+  provider: ProviderProfile | null;
+  categories: ServiceCategory[];
+  onClose: () => void;
+  onUserUpdated: (user: UserAccount) => void;
+}
+
+const valueOrDash = (value?: string | number | null) =>
+  value === undefined || value === null || value === '' ? 'তথ্য দেওয়া হয়নি' : String(value);
+
+export function AdminProfileModal({ user, provider, categories, onClose, onUserUpdated }: AdminProfileModalProps) {
+  const [editingUser, setEditingUser] = useState(false);
+  const [editName, setEditName] = useState(user?.fullName || '');
+  const [editPhone, setEditPhone] = useState(user?.phoneNormalized || '');
+  const [editMobileNumbers, setEditMobileNumbers] = useState<string[]>([...(user?.mobileNumbers || []), '', '', '', ''].slice(0, 4));
+  const [editEmail, setEditEmail] = useState(user?.email || '');
+  const [savingUser, setSavingUser] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [saveNotice, setSaveNotice] = useState('');
+
+  useEffect(() => {
+    setEditName(user?.fullName || '');
+    setEditPhone(user?.phoneNormalized || '');
+    setEditMobileNumbers([...(user?.mobileNumbers || []), '', '', '', ''].slice(0, 4));
+    setEditEmail(user?.email || '');
+    setEditingUser(false);
+    setSaveError('');
+    setSaveNotice('');
+  }, [user]);
+
+  async function saveUserProfile(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user) return;
+    setSavingUser(true);
+    setSaveError('');
+    setSaveNotice('');
+    try {
+      const result = await api.adminUpdateUser(user.id, {
+        fullName: editName.trim(),
+        phone: editPhone.trim(),
+        mobileNumbers: editMobileNumbers.map((value) => value.trim()).filter(Boolean),
+        email: editEmail.trim() || undefined,
+      });
+      onUserUpdated(result.user);
+      setEditingUser(false);
+      setSaveNotice('ব্যবহারকারীর প্রোফাইল আপডেট হয়েছে।');
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'প্রোফাইল আপডেট করা যায়নি।');
+    } finally {
+      setSavingUser(false);
+    }
+  }
+
+  if (!user && !provider) return null;
+  const categoryNames = provider?.categoryIds
+    .map((id) => categories.find((category) => category.id === id)?.nameBn)
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <div className="fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5" role="dialog" aria-modal="true" aria-label="ব্যবহারকারীর প্রোফাইল">
+      <section className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl border border-[#235643] bg-[#0D261D] text-[#F1F7F4] shadow-2xl">
+        <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-[#235643] bg-[#081D16] px-4 py-3 sm:px-5">
+          <div>
+            <h2 className="font-bold text-base">পূর্ণাঙ্গ প্রোফাইল</h2>
+            <p className="text-[11px] text-[#9CC0B1]">শুধু অনুমোদিত Admin / Creator দেখতে পারবেন</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="বন্ধ করুন" className="rounded-lg p-2 text-[#BBD6CB] hover:bg-[#173C2E]"><X className="h-5 w-5" /></button>
+        </header>
+
+        <div className="space-y-4 p-4 sm:p-5">
+          {user && (
+            <section className="rounded-xl border border-[#235643] bg-[#081D16] p-4 space-y-3">
+              <div className="flex items-center gap-3">
+                <div className="grid h-11 w-11 place-items-center rounded-full bg-[#164B37]"><UserRound className="h-5 w-5 text-[#7DE0C1]" /></div>
+                <div className="min-w-0">
+                  <h3 className="font-bold">{user.fullName}</h3>
+                  <p className="text-xs text-[#9CC0B1]">{user.role} · {user.accountStatus}</p>
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 text-sm">
+                <div><p className="text-[11px] text-[#8BB3A3]">প্রধান মোবাইল</p><p className="flex items-center gap-2 break-all"><Phone className="h-3.5 w-3.5" />{valueOrDash(user.phoneNormalized)}</p></div>
+                <div><p className="text-[11px] text-[#8BB3A3]">ইমেইল</p><p className="break-all">{valueOrDash(user.email)}</p></div>
+                <div><p className="text-[11px] text-[#8BB3A3]">ফোন যাচাই অবস্থা</p><p>{valueOrDash(user.phoneVerificationStatus)}</p></div>
+                <div><p className="text-[11px] text-[#8BB3A3]">অ্যাকাউন্ট তৈরি</p><p>{user.createdAt ? new Date(user.createdAt).toLocaleString('bn-BD') : 'তথ্য নেই'}</p></div>
+                <div className="sm:col-span-2"><p className="text-[11px] text-[#8BB3A3]">User ID</p><p className="break-all font-mono text-xs">{user.id}</p></div>
+              </div>
+              {editingUser && (
+                <form onSubmit={saveUserProfile} className="grid gap-3 border-t border-[#235643] pt-3">
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">পূর্ণ নাম
+                    <input required minLength={2} value={editName} onChange={(event) => setEditName(event.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                  </label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">মোবাইল নম্বর
+                    <input required type="tel" value={editPhone} onChange={(event) => setEditPhone(event.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                  </label>
+                  <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <p className="sm:col-span-2 text-xs font-semibold text-[#BBD6CB]">অতিরিক্ত মোবাইল নম্বর (ঐচ্ছিক, মূল নম্বরসহ সর্বোচ্চ ৫টি)</p>
+                    {editMobileNumbers.map((value, index) => (
+                      <input key={index} type="tel" inputMode="tel" value={value} maxLength={17}
+                        onChange={(event) => setEditMobileNumbers((old) => old.map((item, i) => i === index ? event.target.value : item))}
+                        placeholder={`বিকল্প নম্বর ${index + 1}`}
+                        className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                    ))}
+                  </div>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">ইমেইল (ঐচ্ছিক)
+                    <input type="email" value={editEmail} onChange={(event) => setEditEmail(event.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                  </label>
+                  {saveError && <p role="alert" className="text-xs text-rose-300">{saveError}</p>}
+                  <div className="flex flex-wrap gap-2">
+                    <button disabled={savingUser} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#7DE0C1] px-4 text-xs font-bold text-[#05241B] disabled:opacity-60"><Save className="h-4 w-4" />{savingUser ? 'সংরক্ষণ হচ্ছে…' : 'পরিবর্তন সংরক্ষণ'}</button>
+                    <button type="button" onClick={() => { setEditingUser(false); setSaveError(''); }} className="min-h-10 rounded-lg border border-[#426C5A] px-4 text-xs text-[#D6EAE1]">বাতিল</button>
+                  </div>
+                </form>
+              )}
+              {saveNotice && <p role="status" className="text-xs text-emerald-300">{saveNotice}</p>}
+              {!editingUser && <button type="button" onClick={() => { setEditingUser(true); setSaveNotice(''); }} className="min-h-10 rounded-lg border border-emerald-600/50 bg-[#164B37] px-4 text-xs font-bold text-[#B8F3DC]">ব্যবহারকারীর তথ্য সম্পাদনা</button>}
+            </section>
+          )}
+
+          {provider && (
+            <section className="rounded-xl border border-[#235643] bg-[#081D16] p-4 space-y-3">
+              <div className="flex items-center gap-2">
+                <Store className="h-5 w-5 text-[#7DE0C1]" />
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-bold">{provider.displayName}</h3>
+                  <p className="text-xs text-[#9CC0B1]">{provider.entityKind === 'shop' ? 'প্রতিষ্ঠান / দোকান' : 'সেবা প্রদানকারী কর্মী / ব্যক্তি'}</p>
+                </div>
+                {provider.verificationStatus === 'verified' && <BadgeCheck className="h-5 w-5 text-emerald-400" />}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 text-sm">
+                <div><p className="text-[11px] text-[#8BB3A3]">মোবাইল</p><p>{valueOrDash(provider.phoneNormalized)}</p></div>
+                <div><p className="text-[11px] text-[#8BB3A3]">বিকল্প মোবাইল</p><p>{valueOrDash(provider.altPhone)}</p></div>
+                <div className="sm:col-span-2"><p className="text-[11px] text-[#8BB3A3]">ঠিকানা</p><p className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />{valueOrDash(provider.addressBn)}</p></div>
+                <div className="sm:col-span-2"><p className="text-[11px] text-[#8BB3A3]">ক্যাটাগরি</p><p>{categoryNames || 'ক্যাটাগরি নির্ধারিত নয়'}</p></div>
+                <div><p className="text-[11px] text-[#8BB3A3]">সার্ভিস মোড</p><p>{valueOrDash(provider.serviceMode)}</p></div>
+                <div><p className="text-[11px] text-[#8BB3A3]">যাচাই অবস্থা</p><p>{valueOrDash(provider.verificationStatus)}</p></div>
+                <div><p className="text-[11px] text-[#8BB3A3]">অভিজ্ঞতা</p><p>{provider.experienceYears || 0} বছর</p></div>
+                <div><p className="text-[11px] text-[#8BB3A3]">রেটিং / রিভিউ</p><p>{provider.ratingAvg || 0} / ৫ · {provider.reviewCount || 0}টি</p></div>
+                <div><p className="text-[11px] text-[#8BB3A3]">মূল্য শুরু</p><p>৳{provider.baseRate || 0}</p></div>
+                <div><p className="text-[11px] text-[#8BB3A3]">কাজের সময়</p><p>{valueOrDash(provider.openingHours)}</p></div>
+                <div className="sm:col-span-2"><p className="text-[11px] text-[#8BB3A3]">পরিচিতি</p><p className="whitespace-pre-wrap">{valueOrDash(provider.bioBn)}</p></div>
+                <div className="sm:col-span-2"><p className="text-[11px] text-[#8BB3A3]">Provider ID</p><p className="break-all font-mono text-xs">{provider.id}</p></div>
+                <div className="sm:col-span-2"><p className="text-[11px] text-[#8BB3A3]">User ID</p><p className="break-all font-mono text-xs">{provider.userId}</p></div>
+              </div>
+              {provider.branches && provider.branches.length > 0 && (
+                <div className="border-t border-[#235643] pt-3"><h4 className="mb-2 text-xs font-bold">শাখাসমূহ</h4>{provider.branches.map((branch) => <div key={branch.id} className="mb-2 rounded-lg bg-[#102C21] p-2 text-xs"><p className="font-semibold">{branch.name}</p><p className="text-[#BBD6CB]">{branch.address}</p><p className="text-[#8BB3A3]">{branch.openingHours}</p></div>)}</div>
+              )}
+            </section>
+          )}
+          <p className="text-[11px] leading-relaxed text-[#8BB3A3]">যে তথ্য সংরক্ষিত নেই, সেটি এখানে “তথ্য দেওয়া হয়নি” হিসেবে দেখানো হবে। এই স্ক্রিনে কোনো গোপন পাসওয়ার্ড বা ব্যক্তিগত নিরাপত্তা তথ্য দেখানো হয় না।</p>
+        </div>
+      </section>
+    </div>
+  );
+}

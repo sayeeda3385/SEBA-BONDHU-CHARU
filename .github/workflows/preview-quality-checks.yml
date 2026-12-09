@@ -1,0 +1,26 @@
+name: Preview quality checks
+
+on:
+  push:
+    branches:
+      - phase-0-1-preview-foundation
+  pull_request:
+    branches:
+      - phase-0-1-preview-foundation
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Preview branch
+        uses: actions/checkout@v4
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: bun install
+      - name: TypeScript check
+        run: bun run lint
+      - name: Unit tests
+        run: bun run test
+      - name: Production build
+        run: bun run build
