@@ -1,6 +1,10 @@
 name: Import legacy SEBA branches and pull-request refs
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/import-legacy-history.yml"
   workflow_dispatch:
 
 permissions:
