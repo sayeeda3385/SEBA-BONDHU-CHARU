@@ -1,10 +1,6 @@
 name: Import legacy SEBA branches and pull-request refs
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/import-legacy-history.yml"
   workflow_dispatch:
 
 permissions:
@@ -18,11 +14,22 @@ jobs:
   import-refs:
     runs-on: ubuntu-latest
     steps:
+      - name: Require a token with Contents and Workflows write permissions
+        env:
+          IMPORT_TOKEN: ${{ secrets.LEGACY_IMPORT_TOKEN }}
+        shell: bash
+        run: |
+          if [ -z "$IMPORT_TOKEN" ]; then
+            echo "::error::Add repository secret LEGACY_IMPORT_TOKEN with Contents: Read and write and Workflows: Read and write, then run this workflow again."
+            exit 1
+          fi
+
       - name: Checkout destination repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
           persist-credentials: true
+          token: ${{ secrets.LEGACY_IMPORT_TOKEN }}
 
       - name: Fetch every legacy branch and PR head ref
         shell: bash
