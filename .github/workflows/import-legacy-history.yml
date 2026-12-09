@@ -33,9 +33,11 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: true
-          token: ${{ secrets.LEGACY_IMPORT_TOKEN }}
+          token: ${{ github.token }}
 
       - name: Fetch every legacy branch and PR head ref
+        env:
+          LEGACY_IMPORT_TOKEN: ${{ secrets.LEGACY_IMPORT_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
