@@ -35,16 +35,6 @@ jobs:
           persist-credentials: true
           token: ${{ github.token }}
 
-      - name: Authenticate Git pushes with the supplied fine-grained token
-        env:
-          LEGACY_IMPORT_TOKEN: ${{ secrets.LEGACY_IMPORT_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          AUTH=$(printf 'x-access-token:%s' "$LEGACY_IMPORT_TOKEN" | base64 -w0)
-          git config --local --unset-all http.https://github.com/.extraheader || true
-          git config --local http.https://github.com/.extraheader "AUTHORIZATION: basic $AUTH"
-
       - name: Fetch every legacy branch and PR head ref
         env:
           LEGACY_IMPORT_TOKEN: ${{ secrets.LEGACY_IMPORT_TOKEN }}
@@ -52,9 +42,19 @@ jobs:
         run: |
           set -euo pipefail
           AUTH=$(printf 'x-access-token:%s' "$LEGACY_IMPORT_TOKEN" | base64 -w0)
-          git fetch --no-tags https://github.com/sayeeda3385/---SEBA-BONDHU-CHARU-.git \
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' \"$LEGACY_IMPORT_TOKEN\" | base64 -w0)" fetch --no-tags https://github.com/sayeeda3385/---SEBA-BONDHU-CHARU-.git \
             '+refs/heads/*:refs/remotes/legacy/*' \
             '+refs/pull/*/head:refs/remotes/legacy-pr/*'
+
+      - name: Authenticate destination pushes with the supplied fine-grained token
+        env:
+          LEGACY_IMPORT_TOKEN: ${{ secrets.LEGACY_IMPORT_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --local --unset-all http.https://github.com/.extraheader || true
+          AUTH=$(printf 'x-access-token:%s' "$LEGACY_IMPORT_TOKEN" | base64 -w0)
+          git config --local http.https://github.com/.extraheader "AUTHORIZATION: basic $AUTH"
 
       - name: Preserve legacy branch heads without overwriting destination branches
         shell: bash
