@@ -554,7 +554,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
                 initialParts={addressParts}
                 onAddressChange={setAddressParts}
                 initialCoordinates={registrationGps}
-                onCoordinatesChange={(point, precision) => { setRegistrationGps(point); setRegistrationGpsPrecision(precision); }}
+                onCoordinatesChange={(point, precision) => { setRegistrationGps(point); setRegistrationGpsPrecision(point ? precision : undefined); }}
               />
               <label htmlFor="reg-detailed-address" className="block text-xs font-semibold text-[#C7DFD4]">বিস্তারিত ঠিকানা / বাড়ি, রাস্তা, পরিচিত স্থান</label>
               <textarea id="reg-detailed-address" rows={2} value={detailedAddress} onChange={(e) => setDetailedAddress(e.target.value)} placeholder="বাড়ি / সড়ক / বাজার / পরিচিত স্থান" className="w-full px-3 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4]" />
