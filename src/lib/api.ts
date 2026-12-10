@@ -451,7 +451,7 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
-  adminUpdateUser: (userId: string, body: { fullName: string; phone: string; mobileNumbers?: string[]; email?: string }) =>
+  adminUpdateUser: (userId: string, body: { fullName: string; phone: string; mobileNumbers?: string[]; email?: string; profileImageUrl?: string }) =>
     requestJson<{ user: UserAccount }>(`/api/admin/users/${encodeURIComponent(userId)}/profile`, {
       method: 'PUT',
       body: JSON.stringify(body),
