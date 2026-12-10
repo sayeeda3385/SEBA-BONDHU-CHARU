@@ -700,6 +700,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
                 <button type="submit" disabled={loading} className="w-full py-2.5 text-sm font-bold text-[#05241B] bg-[#7DE0C1] rounded-xl">{loading ? 'যাচাই হচ্ছে…' : 'Reset Grant দিয়ে পাসওয়ার্ড পরিবর্তন'}</button>
               </form>
             ) : (
+              <>
               <form onSubmit={handleRecovery} className="space-y-3">
                 <label htmlFor="rec-phone" className="block text-xs font-semibold text-[#C7DFD4]">নিবন্ধিত মোবাইল নম্বর</label>
                 <input id="rec-phone" type="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="017XXXXXXXX" className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4]" />
@@ -724,6 +725,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
                   <p className="text-[11px] text-amber-200">এই Token শুধু Status দেখায়; Password Reset করতে Admin-এর স্বাধীন যাচাইয়ের পর পাওয়া আলাদা Reset Grant লাগবে। Token নিরাপদে রাখুন।</p>
                 </div>
               )}
+              </>
             )}
           </div>
         )}
