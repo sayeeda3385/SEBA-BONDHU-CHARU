@@ -359,6 +359,8 @@ export interface PasswordResetRequest {
   phoneNormalized: string;
   fullName: string;
   reason: string;
+  trackingTokenSalt?: string;
+  trackingTokenHash?: string;
   status: PasswordRecoveryStatus;
   assignedReviewerId?: string;
   reviewNotes?: string;
