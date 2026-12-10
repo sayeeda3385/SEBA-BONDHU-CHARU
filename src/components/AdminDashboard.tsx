@@ -22,7 +22,8 @@ import { AdminAnalyticsSection } from './AdminAnalyticsSection';
 import { PhonebookContactButton } from './PhonebookContactButton';
 import { PrivateNotesWorkspace } from './PrivateNotesWorkspace';
 import { AdminProfileModal } from './AdminProfileModal';
-import { AddressHierarchySelect } from './AddressHierarchySelect';
+import { ProfileImagePicker } from './ProfileImagePicker';
+import { RegistrationLocationSelector, type RegistrationAddressParts } from './RegistrationLocationSelector';
 
 export type AdminSection =
   | 'overview'
@@ -138,6 +139,16 @@ export function AdminDashboard({
   const [wrkKind, setWrkKind] = useState<'worker' | 'shop'>('worker');
   const [wrkName, setWrkName] = useState('');
   const [wrkPhone, setWrkPhone] = useState('');
+  const [wrkOwnerName, setWrkOwnerName] = useState('');
+  const [wrkExtraPhonesText, setWrkExtraPhonesText] = useState('');
+  const [wrkInitialPassword, setWrkInitialPassword] = useState('');
+  const [wrkProfileImage, setWrkProfileImage] = useState('');
+  const [wrkSkills, setWrkSkills] = useState('');
+  const [wrkBio, setWrkBio] = useState('');
+  const [wrkExperienceYears, setWrkExperienceYears] = useState('0');
+  const [wrkOpeningHours, setWrkOpeningHours] = useState('সকাল ৯:০০ – রাত ৯:০০');
+  const [wrkGps, setWrkGps] = useState<{ lat: number; lng: number; precision: 'exact' | 'area' } | null>(null);
+  const [wrkAddressParts, setWrkAddressParts] = useState<RegistrationAddressParts>({ divisionId: '', districtId: '', upazilaId: '', policeStationId: '', policeStationName: '', cityCorporationId: '', unionOrAreaId: '', municipalityId: '', wardId: '', wardName: '', localAreaName: '', villageName: '', stationName: '' });
   const [wrkMode, setWrkMode] = useState<ServiceLocationType>('both');
   const [wrkCatId, setWrkCatId] = useState(categories[0]?.id || 'cat-electric');
   const [wrkLocation, setWrkLocation] = useState<LocationSearchResult | null>(null);
@@ -326,20 +337,45 @@ export function AdminDashboard({
       return;
     }
     try {
+      if (wrkKind === 'shop' && wrkOwnerName.trim().length < 2) throw new Error('দোকানের মালিকের পূর্ণ নাম লিখুন।');
+      if (!wrkAddr.trim()) throw new Error('বিস্তারিত ঠিকানা লিখুন।');
+      const phoneNumbers = [wrkPhone.trim(), ...wrkExtraPhonesText.split(/[,;\\n]+/).map((value) => value.trim()).filter(Boolean)].slice(0, 5);
+      const fullAddress = [wrkLocation.displayBn, wrkAddressParts.policeStationName, wrkAddressParts.villageName, wrkAddressParts.localAreaName, wrkAddressParts.wardName, wrkAddressParts.stationName, wrkAddr.trim()].filter(Boolean).join(' · ');
       const res = await api.adminCreateWorkerOrShop({
         entityKind: wrkKind,
         displayName: wrkName,
+        ownerName: wrkKind === 'shop' ? wrkOwnerName.trim() : undefined,
         phone: wrkPhone,
+        phoneNumbers,
+        initialPassword: wrkInitialPassword || undefined,
+        profileImageUrl: wrkProfileImage || undefined,
+        mapLat: wrkGps?.lat,
+        mapLng: wrkGps?.lng,
+        mapLocationPrecision: wrkGps?.precision,
         categoryIds: [wrkCatId],
         serviceMode: wrkMode,
         locationId: wrkLocation.location.id,
-        addressBn: wrkAddr || 'বাংলাদেশ',
-        baseRate: Number(wrkRate) || 400,
-        travelFeeBase: wrkMode === 'shop' ? 0 : Number(wrkTravel) || 100,
-        openingHours: 'সকাল ৯:০০ – রাত ৯:০০',
+        ...wrkAddressParts,
+        addressBn: fullAddress,
+        baseRate: Number(wrkRate) || 0,
+        travelFeeBase: wrkMode === 'shop' ? 0 : Number(wrkTravel) || 0,
+        skills: wrkSkills.split(/[,;\\n]+/).map((value) => value.trim()).filter(Boolean),
+        experienceYears: Number(wrkExperienceYears) || 0,
+        bioBn: wrkBio.trim(),
+        openingHours: wrkOpeningHours.trim(),
       });
       setWrkName('');
       setWrkPhone('');
+      setWrkOwnerName('');
+      setWrkExtraPhonesText('');
+      setWrkInitialPassword('');
+      setWrkProfileImage('');
+      setWrkSkills('');
+      setWrkBio('');
+      setWrkExperienceYears('0');
+      setWrkOpeningHours('সকাল ৯:০০ – রাত ৯:০০');
+      setWrkGps(null);
+      setWrkAddressParts({ divisionId: '', districtId: '', upazilaId: '', policeStationId: '', policeStationName: '', cityCorporationId: '', unionOrAreaId: '', municipalityId: '', wardId: '', wardName: '', localAreaName: '', villageName: '', stationName: '' });
       setWrkAddr('');
       setWrkLocation(null);
       setNotice(
@@ -745,9 +781,13 @@ export function AdminDashboard({
               required
               value={wrkPhone}
               onChange={(e) => setWrkPhone(e.target.value)}
-              placeholder="মোবাইল 01XXXXXXXXX *"
+              placeholder="প্রধান মোবাইল 01XXXXXXXXX *"
               className={`${inputClass} font-mono-tabular`}
             />
+            <textarea rows={2} value={wrkExtraPhonesText} onChange={(e) => setWrkExtraPhonesText(e.target.value)} placeholder="বিকল্প মোবাইল নম্বর (সর্বোচ্চ ৪টি; কমা বা নতুন লাইনে আলাদা করুন)" className={inputClass} />
+            {wrkKind === 'shop' && <input required minLength={2} value={wrkOwnerName} onChange={(e) => setWrkOwnerName(e.target.value)} placeholder="দোকানের মালিকের পূর্ণ নাম *" className={inputClass} />}
+            <ProfileImagePicker value={wrkProfileImage} onChange={setWrkProfileImage} label="কর্মী / দোকানের প্রোফাইল ছবি" />
+            <input type="password" minLength={6} value={wrkInitialPassword} onChange={(e) => setWrkInitialPassword(e.target.value)} placeholder="নতুন অ্যাকাউন্টের প্রাথমিক পাসওয়ার্ড (বিদ্যমান অ্যাকাউন্ট হলে লাগবে না)" className={inputClass} />
             <select
               value={wrkCatId}
               onChange={(e) => setWrkCatId(e.target.value)}
@@ -769,16 +809,23 @@ export function AdminDashboard({
               <option value="shop">শুধু Shop Service</option>
             </select>
                         <div className="space-y-2 rounded-xl border border-[#235643] p-3">
-              <div className="text-xs font-bold text-[#D6EAE1]">ঠিকানা নির্বাচন (প্রতিটি ধাপ আলাদা)</div>
-              <AddressHierarchySelect selectedLocation={wrkLocation} onSelectLocation={setWrkLocation} />
+              <div className="text-xs font-bold text-[#D6EAE1]">ঠিকানা নির্বাচন ও GPS / ঠিকানা থেকে অবস্থান</div>
+              <RegistrationLocationSelector selected={wrkLocation} onChange={(nextLocation) => { if (nextLocation?.location.id !== wrkLocation?.location.id) setWrkGps(null); setWrkLocation(nextLocation); }} initialParts={wrkAddressParts} onAddressChange={setWrkAddressParts} initialCoordinates={wrkGps} onCoordinatesChange={(point, precision) => setWrkGps({ ...point, precision })} />
             </div>
             <input
               type="text"
+              required
               value={wrkAddr}
               onChange={(e) => setWrkAddr(e.target.value)}
-              placeholder="বিস্তারিত ঠিকানা"
+              placeholder="বিস্তারিত ঠিকানা / বাড়ি / রাস্তা / বাজার *"
               className={inputClass}
             />
+            <input value={wrkSkills} onChange={(e) => setWrkSkills(e.target.value)} placeholder="দক্ষতা / সেবা (কমা দিয়ে আলাদা করুন)" className={inputClass} />
+            <textarea rows={2} value={wrkBio} onChange={(e) => setWrkBio(e.target.value)} placeholder="কাজের অভিজ্ঞতা ও পরিচিতি" className={inputClass} />
+            <div className="grid grid-cols-2 gap-2">
+              <input type="number" min="0" max="60" value={wrkExperienceYears} onChange={(e) => setWrkExperienceYears(e.target.value)} placeholder="অভিজ্ঞতা (বছর)" className={inputClass} />
+              <input value={wrkOpeningHours} onChange={(e) => setWrkOpeningHours(e.target.value)} placeholder="খোলার সময়সূচি" className={inputClass} />
+            </div>
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="number"
