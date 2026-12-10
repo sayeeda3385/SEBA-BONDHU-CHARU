@@ -544,7 +544,13 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
               <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">পূর্ণ ঠিকানা ও লোকেশন নির্বাচন</span>
               <RegistrationLocationSelector
                 selected={addressLocation}
-                onChange={setAddressLocation}
+                onChange={(nextLocation) => {
+                  if (nextLocation?.location.id !== addressLocation?.location.id) {
+                    setRegistrationGps(null);
+                    setRegistrationGpsPrecision('area');
+                  }
+                  setAddressLocation(nextLocation);
+                }}
                 initialParts={addressParts}
                 onAddressChange={setAddressParts}
                 initialCoordinates={registrationGps}
