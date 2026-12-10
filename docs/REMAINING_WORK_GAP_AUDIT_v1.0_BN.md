@@ -547,3 +547,85 @@
 - বর্তমান OpenStreetMap, Neon/PostgreSQL JSONB persistence ও বিদ্যমান API architecture বজায় রাখা হয়েছে।
 - Supabase migration, OTP, নতুন database/provider, Production/Main branch, Production DB, Render configuration বা Production deployment পরিবর্তন করা হয়নি।
 - **সর্বশেষ code commit:** `1b0a610c15828bf876b67cac79d812d75bc47ed5`
+
+
+
+---
+
+## 12. 2026-12-10 — Canonical Preview Implementation & Verification Update
+
+এই অংশটি 2026-12-01-এর preliminary audit-কে প্রতিস্থাপন করে না; পরবর্তী সময়ে করা বাস্তব source change, data audit ও test evidence যোগ করে। পুরোনো repo/branch/Render URL-সংক্রান্ত তথ্য Section 1 ও Section 8-এ ঐতিহাসিক snapshot হিসেবে থাকবে। বর্তমান target:
+
+- Repository: `sayeeda3385/SEBA-BONDHU-CHARU`
+- Branch: `preview/verified-foundation`
+- Render Preview: `https://seba-bondhu-charu-preview-ncah.onrender.com`
+- Neon Preview DB: `seba_bondhu_preview`
+
+### 12.1 Data preservation — verified
+
+- Preview Neon backup ID 2, 2026-12-04 19:59:27 UTC: 27 Category, 28 Provider IDs।
+- Current `app_state` revision 1726: 58 Category, 414 Provider, 19 User, 6 Booking।
+- 27/27 baseline Category IDs বর্তমান state-এ আছে।
+- 28 baseline Provider IDs-এর 27টি বর্তমান ID হিসেবে আছে; `prv-1e4eb86c` `prv-dc259cc3`-এ documented merge alias।
+- 86 missing Provider Profile restore/import করা হয়নি।
+- কোনো database row এই audit/implementation-এ restore, delete বা manually update করা হয়নি।
+
+### 12.2 Implemented source changes — PARTIAL until E2E
+
+**Provider Owner Claim**
+- Registration phone match থেকে unclaimed community listing-এর জন্য claim request তৈরি হয়; existing profile duplicate করে না।
+- ফোন match নিজে ownership proof নয়; কোনো automatic Owner Link transfer হয় না।
+- Admin inbox target profile summary দেখায়।
+- Approval-এ selected target ID, verification method এবং কমপক্ষে ২০ অক্ষরের independent verification note বাধ্যতামূলক।
+- Claimant account role ও target profile kind মিলতে হয়; reviewer নিজের claim approve করতে পারে না।
+- Approval শুধু existing profile-এর `userId` owner link পরিবর্তন করে; stable Provider ID ও historical profile fields অপরিবর্তিত রাখে।
+- Rejection reason ও reviewer/time audit করা হয়।
+- **Status: PARTIAL** — real registration, multiple target, Admin authorization, claim approve/reject, reload/restart, race/conflict ও IDOR E2E এখনও বাকি।
+
+**Protected Preview Data Gate**
+- `src/server/protectedRecords.ts`-এ backup ID 2 থেকে baseline IDs এবং এক documented merge alias।
+- Canonical Preview startup missing/duplicate baseline পেলে block করে; automatic restore করে না।
+- Protected provider IDs এবং surviving merge target-এর permanent delete route block করা হয়েছে।
+- Unit tests: full baseline, missing category, missing profile, duplicate category, merge alias।
+- Runtime log: gate passed; Neon state revision 1726 loaded।
+- **Status: PARTIAL/PASS for this specific safeguard** — CI/unit/runtime startup evidence PASS; full before/after deploy export, foreign-key/reference audit ও end-to-end deletion denial test বাকি।
+
+### 12.3 Build and deploy evidence
+
+- GitHub commit: `d18f5553ea38ef585c14ed3d217705ffc082f2bb`
+- GitHub Actions run: `48499557057` — TypeScript, Unit Tests, Production Build: PASS
+- Render deploy: `dep-dcd5ks6vnggc73f23q30` — Live
+- Runtime: protected-data gate passed; Neon revision 1726; server started.
+- No Production, Main, old repository, PRINT CHARU or unrelated branch was modified.
+
+### 12.4 Current source-level status of major Master requirements
+
+| Requirement area | Current status | Evidence / remaining acceptance |
+|---|---|---|
+| Mobile + Password, no OTP | PARTIAL | Login/register and Recovery Code routes exist; full role/session/device regression still needed. |
+| Five mobile numbers | PARTIAL | User/provider fields and legacy phone normalization exist; all roles create/edit/reload E2E needed. |
+| Android Camera + File Picker | PARTIAL | `ProfileImagePicker` supports camera/file selection and compression; secure storage, real Android device and restart persistence not proven. |
+| Password Recovery | PARTIAL | Recovery Code hash/one-time reset and human request inbox exist; assignment, independent verification, Creator role matrix, reset grant, status tracking and break-glass remain. |
+| Pending Review | PARTIAL | Provider candidate inbox and reviewer assignment/status controls exist; complete user-submitted Worker/Shop review workflow and real test evidence remain. |
+| GPS / Nearby / Map-List | PARTIAL | Source includes GPS handling, OSM map, list/marker synchronization and nearby lookup optimizations; real Android GPS ON/OFF/denied/stale/address-correction tests remain. |
+| Booking / Quotation | PARTIAL | Existing booking, structured quotation, version guard and server validation exist; calendar, time slots, transactional overlap/concurrency, reschedule, completion/dispute and PDF E2E remain. |
+| Creator/Admin Mobile UI | PARTIAL | Admin screens exist; complete mobile viewport, form, save/reload and accessibility tests remain. |
+| AI Documentation Knowledge Base | NOT TESTED / OUTSTANDING | Controlled versioned documentation index, re-index, private-notes exclusion and answer provenance not proven. |
+| Creator Contact / Support | PARTIAL | Support/ticket and app contact surfaces exist; Creator profile/contact configuration and complete ticket history/assignment E2E remain. |
+| Notification delivery | NOT TESTED | Queued/sent/failed/read state and actual channel delivery not proven. |
+| PWA / Offline / Realtime | OUTSTANDING | Manifest/installability, offline mutation safety, realtime/polling and notification fallback need implementation/acceptance. |
+| Security / IDOR / Role escalation | NOT TESTED | Server-side RBAC exists; systematic customer/customer, provider/provider, shop/shop, claim and recovery IDOR tests remain. |
+| Backup/Restore | PARTIAL | Neon backups and snapshots exist; restore drill/rollback test is not authorized or proven. |
+
+### 12.5 Next implementation order
+
+1. Owner Claim E2E + negative authorization/race tests; no automatic claim on phone match.
+2. Password Recovery approval workflow, Creator oversight, one-time reset grant and session revocation; no temporary password and no OTP.
+3. Complete Pending Review Inbox for user-submitted Worker/Shop and reviewer assignment.
+4. Android photo persistence: validate existing data URL/JSONB path and size limits; assess current storage provider without migration; test camera/file manager and restart.
+5. GPS/Nearby/Map/List real-device acceptance, including stale coordinates and Location Missing.
+6. Booking schedule/calendar, slot overlap transaction safety, reschedule, completion/dispute and quotation PDF acceptance.
+7. Admin mobile UI, Creator Contact, AI documentation knowledge base, Notification delivery and full security/IDOR regression.
+8. Update every requirement to PASS only with actual Preview runtime evidence; otherwise retain PARTIAL/FAIL/NOT TESTED.
+
+**Change-control:** Preview branch and Preview Neon only. No automatic data restore, no Production change, no Supabase migration, no branch-wide merge, no PRINT CHARU change.
