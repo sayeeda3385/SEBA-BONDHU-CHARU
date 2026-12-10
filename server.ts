@@ -2461,7 +2461,7 @@ export function createApp() {
   // Admin Worker / Shop Creation (with phone deduplication)
   app.post('/api/admin/workers', requireAdmin, async (req: AuthedRequest, res) => {
     const {
-      entityKind, displayName, ownerName, phone, phoneNumbers, initialPassword,
+      entityKind, displayName, ownerName, shopType, phone, phoneNumbers, initialPassword,
       profileImageUrl, categoryIds, serviceMode, locationId, addressBn,
       divisionId, districtId, upazilaId, policeStationId, policeStationName,
       municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName,
@@ -2550,6 +2550,7 @@ export function createApp() {
       entityKind: entityKind === 'shop' ? 'shop' : 'worker',
       displayName: String(displayName).trim(),
       shopName: entityKind === 'shop' ? String(displayName).trim() : undefined,
+      shopType: entityKind === 'shop' && typeof shopType === 'string' ? shopType.trim().slice(0, 120) : undefined,
       ownerName: entityKind === 'shop' ? String(ownerName).trim() : undefined,
       profileImageUrl: safeProfileImage,
       phoneNormalized: phoneRes.normalized,
