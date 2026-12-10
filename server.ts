@@ -803,17 +803,23 @@ export function createApp() {
     if (!phoneRes.valid || !phoneRes.normalized) {
       return res.status(400).json({ error: phoneRes.error });
     }
+    const rate = checkLoginRateLimit(phoneRes.normalized);
+    if (!rate.allowed) return res.status(429).json({ error: 'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
     const db = getDb();
+    const trackingToken = crypto.randomBytes(32).toString('base64url');
     const user = db.users.find((u) => u.phoneNormalized === phoneRes.normalized);
     if (user) {
       const recent = db.passwordResetRequests.filter((item) => item.userId === user.id && Date.now() - new Date(item.createdAt).getTime() < 60 * 60 * 1000);
       if (recent.length < 3) {
+        const trackingSalt = crypto.randomBytes(16).toString('hex');
         const resetReq: PasswordResetRequest = {
           id: `pwr-${crypto.randomUUID().slice(0, 8)}`,
           userId: user.id,
           phoneNormalized: user.phoneNormalized,
           fullName: user.fullName,
           reason: String(reason || 'পাসওয়ার্ড ভুলে গেছেন — সহায়তার অনুরোধ').slice(0, 300),
+          trackingTokenSalt: trackingSalt,
+          trackingTokenHash: hashToken(trackingSalt + trackingToken),
           status: 'pending',
           createdAt: new Date().toISOString(),
         };
@@ -827,7 +833,47 @@ export function createApp() {
         persistDb();
       }
     }
-    res.json({ ok: true, message: 'আপনার অনুরোধ গ্রহণ করা হলে যাচাইয়ের পর সহায়তা করা হবে। অ্যাকাউন্টের তথ্য প্রকাশ করা হবে না।' });
+    res.json({
+      ok: true,
+      message: 'আপনার অনুরোধ গ্রহণ করা হলে যাচাইয়ের পর সহায়তা করা হবে। অ্যাকাউন্টের তথ্য প্রকাশ করা হবে না।',
+      trackingToken,
+      trackingInstructions: 'এই Status Tracking Token নিরাপদে সংরক্ষণ করুন। এটি Recovery Code বা OTP নয়; শুধু অনুরোধের অবস্থা দেখার জন্য।',
+    });
+  });
+
+  app.post('/api/auth/password-reset/status', (req, res) => {
+    const trackingToken = typeof req.body?.trackingToken === 'string' ? req.body.trackingToken.trim() : '';
+    if (trackingToken.length < 32 || trackingToken.length > 256) {
+      return res.status(400).json({ error: 'Status Tracking Token সঠিক নয়।' });
+    }
+    const tokenKey = hashToken(trackingToken);
+    const rate = checkLoginRateLimit(tokenKey);
+    if (!rate.allowed) return res.status(429).json({ error: 'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
+    const db = getDb();
+    const request = db.passwordResetRequests.find((item) =>
+      item.trackingTokenSalt && item.trackingTokenHash === hashToken(item.trackingTokenSalt + trackingToken)
+    );
+    if (!request) {
+      recordLoginFailure(tokenKey);
+      return res.status(404).json({ error: 'অনুরোধ পাওয়া যায়নি অথবা Tracking Token সঠিক নয়।' });
+    }
+    const status = request.status === 'approved' && request.grantExpiresAt && new Date(request.grantExpiresAt).getTime() <= Date.now()
+      ? 'expired'
+      : request.status;
+    res.json({
+      status,
+      reviewNotes: request.reviewNotes || null,
+      createdAt: request.createdAt,
+      reviewedAt: request.reviewedAt || null,
+      grantExpiresAt: request.grantExpiresAt || null,
+      message: status === 'approved'
+        ? 'পরিচয় যাচাই সম্পন্ন। অনুমোদিত Reset Grant নিরাপদ সরাসরি handoff-এর জন্য Admin-এর সঙ্গে যোগাযোগ করুন।'
+        : status === 'completed'
+          ? 'পাসওয়ার্ড পরিবর্তন সম্পন্ন হয়েছে।'
+          : status === 'need_more_evidence'
+            ? 'Admin অতিরিক্ত প্রমাণ চেয়েছেন; Review Note দেখুন।'
+            : 'আপনার অনুরোধের বর্তমান অবস্থা নিচে দেওয়া হয়েছে।',
+    });
   });
 
   app.post('/api/auth/password-reset/complete', requireAuth, (req: AuthedRequest, res) => {
