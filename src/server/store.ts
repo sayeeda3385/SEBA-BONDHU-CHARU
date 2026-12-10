@@ -37,6 +37,7 @@ import {
   SEED_SERVICES,
   type StoredUserRecord,
 } from './seedData';
+import { auditProtectedRecords } from './protectedRecords';
 
 export interface DatabaseState {
   users: StoredUserRecord[];
@@ -254,6 +255,19 @@ export async function initializePersistentStore(): Promise<void> {
     cachedState = rows[0].state as DatabaseState;
     persistenceRevision = Number(rows[0].revision || 0);
     if (!cachedState || !Array.isArray(cachedState.users) || !Array.isArray(cachedState.locations)) throw new Error('Neon app_state contains invalid application state; refusing to start.');
+    // Preview-only startup guard: verify the Dec 4 protected baseline before any
+    // additive seed migration or application write can run. Missing/duplicate
+    // protected records stop startup; no automatic restore or deletion occurs.
+    const isCanonicalPreview =
+      process.env.RENDER_SERVICE_NAME === 'seba-bondhu-charu-preview' ||
+      process.env.RENDER_GIT_BRANCH === 'preview/verified-foundation';
+    if (isCanonicalPreview) {
+      const protectedAudit = auditProtectedRecords(cachedState);
+      if (!protectedAudit.ok) {
+        throw new Error(`PREVIEW_DATA_SAFETY_GATE_BLOCKED: protected records mismatch: ${JSON.stringify(protectedAudit)}`);
+      }
+      console.log(`Preview protected-data gate passed: ${protectedAudit.baselineCategoryCount} categories; ${protectedAudit.baselineProviderIdCount} baseline provider IDs (including one documented merge alias).`);
+    }
     // Read legacy phoneNumbers arrays without dropping existing contacts or
     // performing a database migration. The normalized aliases stay in memory
     // and are persisted only with the next normal application-state write.
