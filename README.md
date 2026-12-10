@@ -1701,10 +1701,25 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 - Preview Acceptance Test-এ code generation/hash-only storage/one-time use/rotation, generic error/account enumeration, rate limit, reset grant expiry, session revocation, role approval matrix, Creator break-glass, tenant isolation, audit secrecy, AI boundary, OTP absence, database persistence, mobile UI, reload/restart ও regression test PASS/FAIL/PARTIAL/NOT TESTED evidence-সহ যাচাই করতে হবে।
 - বাস্তব implementation না হওয়া পর্যন্ত এটিকে **Requirement / Implementation Pending** হিসেবে গণ্য করতে হবে; README-তে যুক্ত হওয়া বা AI index করা Feature Complete হওয়ার প্রমাণ নয়।
 
+**বর্তমান Implementation Status — 2026-12-10: PARTIAL.** Recovery Code generation/hash storage/one-time reset এবং generic human-assisted request submission ও restricted read-only inbox source-এ আছে। কিন্তু reviewer assignment, independent verification checklist, Creator oversight/role approval matrix, one-time reset grant, user status tracking, break-glass recovery এবং end-to-end security tests এখনো সম্পূর্ণ নয়। তাই Password Recovery-কে Feature Complete বলা যাবে না।
+
 **Detailed Specification:** [docs/PASSWORD_RECOVERY_SPEC_OTP_FREE_BN_EN.md](docs/PASSWORD_RECOVERY_SPEC_OTP_FREE_BN_EN.md)
 
 **Change Control:** শুধু `phase-0-1-preview-foundation` Preview Branch ও বিদ্যমান Preview Neon Database-এ বাস্তবায়ন; unrelated branch merge, main/Production, PRINT CHARU বা Supabase migration নয়। Preview Database migration-এর আগে backup বাধ্যতামূলক।
 
+
+### ৩২.২১ ১০ ডিসেম্বর ২০২৬ — Preview Data Audit ও Implementation Evidence
+
+- ৪ ডিসেম্বরের Preview Neon snapshot `app_state_backups.backup_id=2`-এ ২৭টি Category এবং ২৮টি Provider Profile ID পাওয়া গেছে। Master Requirement-এর ২৭টি user-added profile-এর বাইরে snapshot-এ থাকা অতিরিক্ত baseline profile-টিও নিরাপত্তার জন্য Protected Set-এ রাখা হয়েছে।
+- ২৭টি Category ID-এর ২৭টিই বর্তমান DB-তে আছে। ২৮টি baseline Provider ID-এর ২৭টি সরাসরি আছে; পুরোনো `prv-1e4eb86c` Profile ID `prv-dc259cc3`-এ documented merge alias হিসেবে আছে।
+- ১০ ডিসেম্বরের read-only Neon audit: ৫৮ Category, ৪১৪ Provider, ১৯ User, ৬ Booking; `app_state` revision 1726। ৮৬টি অনুপস্থিত Provider Profile ফিরিয়ে আনা/Import করা হয়নি। এই বর্তমান count-কে ৫৭১টি অতিরিক্ত রেকর্ড পুনরুদ্ধার হয়েছে বলে ব্যাখ্যা করা যাবে না।
+- Protected baseline manifest: [docs/PROTECTED_DATA_BASELINE_2026-12-10_BN.md](docs/PROTECTED_DATA_BASELINE_2026-12-10_BN.md)। Canonical Preview startup-এ baseline missing/duplicate হলে service startup block হবে; কোনো auto-restore হবে না। Protected Profile-এর permanent delete API-তেও block যুক্ত হয়েছে।
+- Runtime log-এ `Preview protected-data gate passed: 27 categories; 28 baseline provider IDs (including one documented merge alias).` এবং Neon revision 1726 load নিশ্চিত হয়েছে।
+- Owner Claim-এর registration detection, claim request, Admin review inbox, independent verification method ও minimum verification note, stable Profile ID preservation এবং audit log source-এ যুক্ত। ফোন নম্বর match একা ownership proof নয়; Admin approval ছাড়া Owner Link বদলাবে না। **Status: PARTIAL** — বাস্তব account-to-approval-to-reload E2E, multi-match ও negative authorization test বাকি।
+- GitHub Actions run `48499557057`-এ TypeScript, Unit Tests ও Production Build PASS। Render deploy `dep-dcd5ks6vnggc73f23q30` Live; app code commit `d18f5553ea38ef585c14ed3d217705ffc082f2bb`।
+- Profile Photo-তে Android Camera/File Picker UI আছে; কিন্তু secure object storage, reload/restart persistence এবং real Android device test এখনও আলাদাভাবে প্রমাণিত নয়। Password Recovery-ও উপরোক্ত কারণে PARTIAL।
+- GPS/Map, Booking/Quotation, Pending Review, AI Documentation Knowledge Base, Creator Contact, Notification, Mobile UI, Session Persistence, Security/IDOR এবং full regression-এর বাকি Acceptance Test Outstanding থাকবে যতক্ষণ না প্রত্যেকটির বাস্তব Preview evidence PASS হয়।
+- এই update-এ কোনো Neon row restore/delete/update করা হয়নি; Production, old repository, PRINT CHARU এবং unrelated branches অপরিবর্তিত।
 
 ---
 
@@ -1722,10 +1737,10 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 - **Runtime / Build / Start:** Node; `npm install && npm run build`; `npm start`
 - **Auto Deploy:** Enabled (commit-triggered)
 - **Region / Plan:** Singapore / Free
-- **Latest verified Preview commit:** `1548021637e89aeb2031d21a7c1b70ac688b7609`
-- **Latest verified Render deploy:** `dep-dcd568a9lscs73dgi5e0` (Live)
-- **Latest Preview CI:** GitHub Actions run `48495040649` (TypeScript, unit tests and production build passed)
-- **Database:** Neon PostgreSQL Preview, database `seba_bondhu_preview`; runtime log confirmed state loaded and server started.
+- **Latest verified application commit:** `d18f5553ea38ef585c14ed3d217705ffc082f2bb`
+- **Latest verified Render deploy:** `dep-dcd5ks6vnggc73f23q30` (Live)
+- **Latest Preview CI:** GitHub Actions run `48499557057` (TypeScript, unit tests and production build passed)
+- **Database:** Neon PostgreSQL Preview, database `seba_bondhu_preview`; runtime log confirmed protected-data gate passed and state loaded at revision `1726`.
 
 ### বাধ্যতামূলক Development & Change-Control Rules
 
@@ -1735,7 +1750,7 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 4. Preview কাজের অর্থ Database Reset, Seed, Replace, Migration বা Data Delete করার অনুমতি নয়। বিদ্যমান Neon Database ও ব্যবহারকারীর তথ্য অক্ষত রাখতে হবে; কোনো migration-এর আগে যাচাইকৃত backup ও rollback plan বাধ্যতামূলক।
 5. ২৭টি ব্যবহারকারী-যুক্ত Category এবং ২৭টি Provider/Shop Profile-সহ বিদ্যমান সব User/Provider/Shop/Booking/Review/Location Data সংরক্ষণ করতে হবে। কোনো Deploy বা Branch Update-এর কারণে এগুলো Delete, Duplicate বা অনিচ্ছাকৃতভাবে পরিবর্তন করা যাবে না।
 6. ৮৬টি অনুপস্থিত Provider Profile পুনরুদ্ধার করার প্রয়োজন নেই; সেগুলো Restore/Import করা যাবে না।
-7. Build Success একা Runtime বা Feature Test PASS-এর প্রমাণ নয়। Login, Registration, Nearby Search, Booking, Profile Edit, Review Inbox, persistence, role isolation এবং Android camera/file-picker workflow-এর বাস্তব Preview পরীক্ষা আলাদাভাবে করতে হবে।
+7. Build Success একা Runtime বা Feature Test PASS-এর প্রমাণ নয়। Protected baseline startup gate PASS হলেও Login, Registration, Nearby Search, Owner Claim, Booking, Profile Edit, Review Inbox, persistence, role isolation এবং Android camera/file-picker workflow-এর বাস্তব Preview পরীক্ষা আলাদাভাবে করতে হবে।
 8. Production/Live Service, Production Database, DNS, Secrets বা PRINT CHARU-এর Repository/Database/Deployment-এ কোনো পরিবর্তন করা যাবে না; আলাদা স্পষ্ট অনুমোদন ছাড়া Production Publish নয়।
 
 **Source of Truth:** এই Section 33-এর Preview Service/Branch Target-সংক্রান্ত তথ্যই বর্তমান। উপরের পুরোনো service/branch-সংক্রান্ত dated notes-গুলো ঐতিহাসিক তথ্য; বর্তমান deployment target হিসেবে ব্যবহার করা যাবে না।
