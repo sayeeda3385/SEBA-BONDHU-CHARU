@@ -20,6 +20,7 @@ import type {
   UserAccount,
 } from '../lib/types';
 import { RegistrationLocationSelector, type RegistrationAddressParts } from './RegistrationLocationSelector';
+import { AddressHierarchySelect } from './AddressHierarchySelect';
 import { PhonebookContactButton } from './PhonebookContactButton';
 import { ProviderWorkspace } from './ProviderWorkspace';
 import { ProfileImagePicker } from './ProfileImagePicker';
