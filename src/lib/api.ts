@@ -12,6 +12,7 @@ import type {
   PasswordResetRequest,
   ProviderProfile,
   ProviderCandidate,
+  ProviderClaimRequest,
   QuotationLineItem,
   Review,
   ServiceCategory,
@@ -419,6 +420,21 @@ export const api = {
   adminUpdateUser: (userId: string, body: { fullName: string; phone: string; mobileNumbers?: string[]; email?: string }) =>
     requestJson<{ user: UserAccount }>(`/api/admin/users/${encodeURIComponent(userId)}/profile`, {
       method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+
+  adminProviderClaims: () =>
+    requestJson<{ items: ProviderClaimRequest[] }>('/api/admin/provider-claims'),
+
+  adminReviewProviderClaim: (id: string, body: {
+    status: 'approved' | 'rejected';
+    targetProviderId?: string;
+    verificationMethod?: 'in_person' | 'business_document' | 'existing_contact' | 'video_call' | 'other';
+    verificationNotes?: string;
+    decisionReason?: string;
+  }) =>
+    requestJson<{ claim: ProviderClaimRequest; provider?: ProviderProfile }>(`/api/admin/provider-claims/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
       body: JSON.stringify(body),
     }),
 
