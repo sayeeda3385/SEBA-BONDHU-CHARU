@@ -3254,11 +3254,22 @@ export function createApp() {
     try {
       const db = getDb();
       if (!Array.isArray(db.privateNotes)) db.privateNotes = [];
+      // One legacy note with an unavailable encryption key must not hide every
+      // other note. Return each note that can be authenticated and count locked
+      // records without changing or deleting their encrypted data.
+      let lockedCount = 0;
       const items = db.privateNotes
         .filter((note) => note.ownerUserId === req.authUser!.userId)
-        .map((note) => ({ id: note.id, ...decryptPrivateNote(note), createdAt: note.createdAt, updatedAt: note.updatedAt }))
+        .flatMap((note) => {
+          try {
+            return [{ id: note.id, ...decryptPrivateNote(note), createdAt: note.createdAt, updatedAt: note.updatedAt }];
+          } catch {
+            lockedCount += 1;
+            return [];
+          }
+        })
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-      res.json({ items });
+      res.json({ items, lockedCount });
     } catch (error) {
       console.error('Private notes read failed:', error instanceof Error ? error.message : 'unknown');
       res.status(503).json({ error: 'ব্যক্তিগত নোট নিরাপদভাবে খোলা যাচ্ছে না। সার্ভার Secret যাচাই করুন।' });
