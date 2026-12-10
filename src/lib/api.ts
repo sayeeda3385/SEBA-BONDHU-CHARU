@@ -571,15 +571,36 @@ export const api = {
     entityKind: 'worker' | 'shop';
     displayName: string;
     phone: string;
+    phoneNumbers?: string[];
     initialPassword?: string;
+    ownerName?: string;
+    profileImageUrl?: string;
     categoryIds: string[];
     serviceMode: ServiceLocationType;
     locationId?: string;
+    divisionId?: string;
+    districtId?: string;
+    upazilaId?: string;
+    policeStationId?: string;
+    policeStationName?: string;
+    municipalityId?: string;
+    cityCorporationId?: string;
+    unionOrAreaId?: string;
+    wardId?: string;
+    wardName?: string;
+    localAreaName?: string;
+    villageName?: string;
+    stationName?: string;
     addressBn: string;
-    lat?: number;
-    lng?: number;
+    mapLat?: number;
+    mapLng?: number;
+    mapLocationPrecision?: 'exact' | 'area';
     baseRate: number;
     travelFeeBase: number;
+    skills?: string[];
+    experienceYears?: number;
+    bioBn?: string;
+    maxTravelRadiusKm?: number;
     openingHours: string;
   }) =>
     requestJson<{ provider: ProviderProfile; deduplicated: boolean }>('/api/admin/workers', {
