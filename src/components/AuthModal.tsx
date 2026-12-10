@@ -175,7 +175,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
         skills: skillsText.split(/[,;\n]+/).map((value) => value.trim()).filter(Boolean),
         experienceYears: experienceYears.trim() === '' ? 0 : Number(experienceYears),
         bioBn: providerBio.trim(),
-        serviceMode: role === 'customer' ? undefined : serviceMode,
+        serviceMode: role === 'customer' ? undefined : (serviceMode as ServiceLocationType),
         maxTravelRadiusKm: role === 'customer' ? undefined : Number(travelRadius || 0),
         travelFeeBase: role === 'customer' ? undefined : Number(travelFee || 0),
         openingHours: role === 'customer' ? undefined : openingHours.trim(),
