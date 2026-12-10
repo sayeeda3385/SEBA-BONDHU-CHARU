@@ -1246,7 +1246,9 @@ export function AdminDashboard({
           {providerClaims.length === 0 ? (
             <div className="rounded-xl border border-dashed border-[#39765D] p-6 text-center text-sm text-[#BBD6CB]">এখনো কোনো মালিকানা দাবি জমা হয়নি।</div>
           ) : providerClaims.map((claim) => {
-            const targetProfiles = claim.targetProviderIds.map((id) => providers.find((item) => item.id === id)).filter(Boolean);
+            const targetProfiles = claim.targetProfiles?.length
+              ? claim.targetProfiles
+              : claim.targetProviderIds.map((id) => providers.find((item) => item.id === id)).filter(Boolean);
             return (
               <article key={claim.id} className="rounded-xl border border-[#285943] bg-[#081D16] p-3 sm:p-4 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
