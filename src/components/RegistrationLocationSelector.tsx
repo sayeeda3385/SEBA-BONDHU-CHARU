@@ -26,7 +26,7 @@ interface Props {
   onChange: (location: LocationSearchResult | null) => void;
   onAddressChange?: (parts: RegistrationAddressParts) => void;
   initialParts?: RegistrationAddressParts;
-  onCoordinatesChange?: (point: { lat: number; lng: number }, precision: 'exact' | 'area') => void;
+  onCoordinatesChange?: (point: { lat: number; lng: number } | null, precision?: 'exact' | 'area') => void;
   initialCoordinates?: { lat: number; lng: number } | null;
 }
 const empty: RegistrationAddressParts = {
@@ -198,7 +198,14 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
     finally { setGpsSearching(false); }
   }
 
+  function clearCoordinates() {
+    setGpsPoint(null);
+    setGpsCandidates([]);
+    onCoordinatesChange?.(null);
+  }
+
   function commit(next: RegistrationAddressParts, item?: LocationSearchResult | null) {
+    clearCoordinates();
     setParts(next);
     onAddressChange?.(next);
     onChange(item === undefined ? selected : item);
@@ -228,7 +235,7 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
         <button type="button" onClick={captureDeviceGps} disabled={deviceGpsLoading} className="sm:col-span-2 w-full rounded-lg border border-emerald-500/50 bg-emerald-950/40 px-3 py-2.5 text-xs font-semibold text-emerald-200 disabled:opacity-50">{deviceGpsLoading ? 'GPS লোকেশন নেওয়া হচ্ছে...' : 'এই জায়গার সঠিক GPS লোকেশন নিন'}</button>
         <p className="sm:col-span-2 text-[11px] text-[#A9C9BC]">GPS না নিলে ঠিকানার প্রশাসনিক অংশ ও এলাকা দিয়ে আনুমানিক অবস্থান খুঁজুন; অনিশ্চিত হলে কোনো ভুল অবস্থান সংরক্ষণ হবে না।</p>
         <label className="block text-xs text-[#C7DFD4] sm:col-span-2">ঠিকানার প্রশাসনিক অংশ / অতিরিক্ত ঠিকানা
-          <input className={cls} value={gpsQuery} onChange={e=>setGpsQuery(e.target.value)} placeholder="গ্রাম, পাড়া, বাজার বা বাড়ির ঠিকানা লিখুন" />
+          <input className={cls} value={gpsQuery} onChange={e=>{ setGpsQuery(e.target.value); clearCoordinates(); }} placeholder="গ্রাম, পাড়া, বাজার বা বাড়ির ঠিকানা লিখুন" />
         </label>
         <button type="button" disabled={gpsSearching} onClick={()=>void findPossibleGps()} className="rounded-lg bg-cyan-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{gpsSearching?'GPS খোঁজা হচ্ছে…':'ঠিকানা থেকে সম্ভাব্য GPS খুঁজুন'}</button>
         <span className="self-center text-[11px] text-[#A9C9BC]">অনুসন্ধান: ঠিকানার প্রশাসনিক অংশ</span>
@@ -261,6 +268,6 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
     {textField('ওয়ার্ড নম্বর (তালিকায় না থাকলে লিখুন)', parts.wardName, value => commit({ ...parts, wardId: '', wardName: value, localAreaName: '', villageName: '', stationName: '' }), 'যেমন: ১ নং ওয়ার্ড')}
     {textField('এলাকা / পাড়া / মৌজা', parts.localAreaName, value => commit({ ...parts, localAreaName: value }), 'যেমন: আয়াকুবদণ্ডী')}
     {textField('স্টেশন / বাজার / পরিচিত স্থান', parts.stationName, value => commit({ ...parts, stationName: value }), 'যেমন: নয়াহাট')}
-    {selected && <button type="button" onClick={() => { const next = { ...empty }; setParts(next); onAddressChange?.(next); onChange(null); }} className="text-xs text-emerald-300 underline underline-offset-2 justify-self-start">ঠিকানা নির্বাচন মুছুন</button>}
+    {selected && <button type="button" onClick={() => { const next = { ...empty }; setParts(next); onAddressChange?.(next); clearCoordinates(); onChange(null); }} className="text-xs text-emerald-300 underline underline-offset-2 justify-self-start">ঠিকানা নির্বাচন মুছুন</button>}
   </div>;
 }
