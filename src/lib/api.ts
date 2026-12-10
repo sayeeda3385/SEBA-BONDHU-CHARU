@@ -112,7 +112,7 @@ export const api = {
     locationId?: string | null;
     acceptedTerms: boolean;
   }) =>
-    requestJson<{ user: UserAccount; accessToken: string; refreshToken: string; sessionId: string }>(
+    requestJson<{ user: UserAccount; accessToken: string; refreshToken: string; sessionId: string; providerClaimRequest?: { id: string; status: 'pending_review'; matchedProfileCount: number } | null }>(
       '/api/auth/register',
       { method: 'POST', body: JSON.stringify(body) }
     ),
