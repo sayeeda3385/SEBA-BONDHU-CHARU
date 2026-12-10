@@ -164,6 +164,13 @@ export interface ProviderProfile {
   availableNow: boolean;
   workingDays: string[];
   verificationStatus: VerificationStatus;
+  assignedReviewerId?: string;
+  reviewNotes?: string;
+  verificationMethod?: 'in_person' | 'business_document' | 'existing_contact' | 'video_call' | 'other';
+  verificationNotes?: string;
+  reviewedByUserId?: string;
+  reviewedByName?: string;
+  reviewedAt?: string;
   source: WorkerSource;
   ratingAvg: number;
   reviewCount: number;
