@@ -605,7 +605,7 @@
 | Mobile + Password, no OTP | PARTIAL | Login/register and Recovery Code routes exist; full role/session/device regression still needed. |
 | Five mobile numbers | PARTIAL | User/provider fields and legacy phone normalization exist; all roles create/edit/reload E2E needed. |
 | Android Camera + File Picker | PARTIAL | `ProfileImagePicker` supports camera/file selection and compression; secure storage, real Android device and restart persistence not proven. |
-| Password Recovery | PARTIAL | Recovery Code hash/one-time reset and human request inbox exist; assignment, independent verification, Creator role matrix, reset grant, status tracking and break-glass remain. |
+| Password Recovery | PARTIAL | Recovery Code hash/one-time reset; Admin reviewer assignment/status transitions; independent verification; Creator/Super Admin approval for Admin accounts; 15-minute single-use hash-only Reset Grant; session revocation; non-enumerating tracking token/decoy response now exist. Creator break-glass, AI knowledge index, full audit-history UX and real E2E/security tests remain. |
 | Pending Review | PARTIAL | Provider candidate inbox and reviewer assignment/status controls exist; complete user-submitted Worker/Shop review workflow and real test evidence remain. |
 | GPS / Nearby / Map-List | PARTIAL | Source includes GPS handling, OSM map, list/marker synchronization and nearby lookup optimizations; real Android GPS ON/OFF/denied/stale/address-correction tests remain. |
 | Booking / Quotation | PARTIAL | Existing booking, structured quotation, version guard and server validation exist; calendar, time slots, transactional overlap/concurrency, reschedule, completion/dispute and PDF E2E remain. |
@@ -620,7 +620,7 @@
 ### 12.5 Next implementation order
 
 1. Owner Claim E2E + negative authorization/race tests; no automatic claim on phone match.
-2. Password Recovery approval workflow, Creator oversight, one-time reset grant and session revocation; no temporary password and no OTP.
+2. Password Recovery: Creator break-glass handoff, AI knowledge indexing, full status/audit history and role-matrix/expiry/session-revocation E2E; no temporary password and no OTP.
 3. Complete Pending Review Inbox for user-submitted Worker/Shop and reviewer assignment.
 4. Android photo persistence: validate existing data URL/JSONB path and size limits; assess current storage provider without migration; test camera/file manager and restart.
 5. GPS/Nearby/Map/List real-device acceptance, including stale coordinates and Location Missing.
