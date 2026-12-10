@@ -48,6 +48,9 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
       setMode(initialMode);
       setError('');
       setInfoMsg('');
+      setRecoveryTrackingToken('');
+      setRecoveryTrackingStatus(null);
+      setRecoveryGrantToken('');
     }
   }, [open, initialMode]);
 
