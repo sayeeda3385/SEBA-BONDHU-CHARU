@@ -472,6 +472,21 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
+  adminProviderReview: () =>
+    requestJson<{ items: ProviderProfile[] }>('/api/admin/provider-review'),
+
+  adminReviewProvider: (id: string, body: {
+    action: 'assign' | 'approve' | 'reject' | 'need_more_info';
+    assignedReviewerId?: string;
+    notes?: string;
+    verificationMethod?: 'in_person' | 'business_document' | 'existing_contact' | 'video_call' | 'other';
+    verificationNotes?: string;
+  }) =>
+    requestJson<{ provider: ProviderProfile }>(`/api/admin/provider-review/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+
   adminProviderCandidates: () =>
     requestJson<{ items: ProviderCandidate[]; summary?: { total: number; pending: number; approved: number; rejected: number; matchedExistingProfiles: number } }>('/api/admin/provider-candidates'),
 
