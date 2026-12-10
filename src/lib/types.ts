@@ -350,14 +350,38 @@ export interface AuditLogEntry {
   timestamp: string;
 }
 
+export type PasswordRecoveryStatus = 'pending' | 'under_review' | 'need_more_evidence' | 'approved' | 'rejected' | 'expired' | 'completed' | 'cancelled';
+export type PasswordRecoveryVerificationMethod = 'in_person' | 'known_contact' | 'business_document' | 'video_call' | 'other';
+
 export interface PasswordResetRequest {
   id: string;
   userId: string;
   phoneNormalized: string;
   fullName: string;
   reason: string;
-  status: 'pending' | 'approved' | 'completed' | 'rejected';
+  status: PasswordRecoveryStatus;
+  assignedReviewerId?: string;
+  reviewNotes?: string;
+  verificationMethod?: PasswordRecoveryVerificationMethod;
+  verificationNotes?: string;
+  reviewedByUserId?: string;
+  reviewedByName?: string;
+  reviewedAt?: string;
+  grantExpiresAt?: string;
   createdAt: string;
+}
+
+export interface PasswordResetGrant {
+  id: string;
+  requestId: string;
+  userId: string;
+  salt: string;
+  tokenHash: string;
+  createdAt: string;
+  expiresAt: string;
+  issuedByUserId: string;
+  usedAt?: string;
+  revokedAt?: string;
 }
 
 export interface SystemConfig {
