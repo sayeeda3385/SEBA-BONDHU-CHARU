@@ -20,7 +20,7 @@ import type {
   UserAccount,
 } from '../lib/types';
 import { LocationSearchInput } from './LocationSearchInput';
-import { AddressHierarchySelect } from './AddressHierarchySelect';
+import { RegistrationLocationSelector, type RegistrationAddressParts } from './RegistrationLocationSelector';
 import { PhonebookContactButton } from './PhonebookContactButton';
 import { ProviderWorkspace } from './ProviderWorkspace';
 import { ProfileImagePicker } from './ProfileImagePicker';
@@ -83,6 +83,7 @@ export function UserPanel({
   const [bioBn, setBioBn] = useState('');
   const [providerProfileImageUrl, setProviderProfileImageUrl] = useState('');
   const [providerCoords, setProviderCoords] = useState<{lat:number;lng:number} | null>(null);
+  const [providerAddressParts, setProviderAddressParts] = useState<RegistrationAddressParts>({ divisionId:'', districtId:'', upazilaId:'', policeStationId:'', policeStationName:'', cityCorporationId:'', unionOrAreaId:'', municipalityId:'', wardId:'', wardName:'', localAreaName:'', villageName:'', stationName:'' });
   const [providerGpsStatus, setProviderGpsStatus] = useState('');
   const [submittingProvider, setSubmittingProvider] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -153,6 +154,7 @@ export function UserPanel({
     setBioBn('');
     setProviderProfileImageUrl('');
     setProviderCoords(null);
+    setProviderAddressParts({ divisionId:'', districtId:'', upazilaId:'', policeStationId:'', policeStationName:'', cityCorporationId:'', unionOrAreaId:'', municipalityId:'', wardId:'', wardName:'', localAreaName:'', villageName:'', stationName:'' });
     setProviderGpsStatus('');
   }
 
@@ -210,9 +212,11 @@ export function UserPanel({
     try {
       const fullAddressBn = [
         stationName.trim() ? `স্টেশন: ${stationName.trim()}` : '',
-        selectedPostOffice?.location.nameBn ? `পোস্ট অফিস: ${selectedPostOffice.location.nameBn}` : '',
-        selectedVillage?.location.nameBn ? `গ্রাম: ${selectedVillage.location.nameBn}` : '',
-        villageText.trim() ? `গ্রাম/মহল্লা: ${villageText.trim()}` : '',
+        providerAddressParts.policeStationName ? `থানা: ${providerAddressParts.policeStationName}` : '',
+        providerAddressParts.wardName ? `ওয়ার্ড: ${providerAddressParts.wardName}` : '',
+        providerAddressParts.localAreaName ? `এলাকা: ${providerAddressParts.localAreaName}` : '',
+        providerAddressParts.villageName ? `গ্রাম: ${providerAddressParts.villageName}` : '',
+        providerAddressParts.stationName ? `স্টেশন/বাজার: ${providerAddressParts.stationName}` : '',
         addressBn.trim(),
       ]
         .filter(Boolean)
@@ -669,63 +673,21 @@ export function UserPanel({
               </div>
             </div>
 
-            <div>
-              <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">
-                ঠিকানা (ধাপে ধাপে নির্বাচন) {editingId ? '(পরিবর্তন করতে চাইলে)' : '*'}
-              </span>
-              <AddressHierarchySelect
-                selectedLocation={selectedLocation}
-                onSelectLocation={(location) => {
-                  setSelectedLocation(location);
-                  setSelectedPostOffice(null);
-                  setSelectedVillage(null);
+            <div className="space-y-2">
+              <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">ঠিকানা নির্বাচন ও GPS / ঠিকানা থেকে অবস্থান *</span>
+              <RegistrationLocationSelector
+                selected={selectedLocation}
+                onChange={setSelectedLocation}
+                initialParts={providerAddressParts}
+                onAddressChange={(parts) => {
+                  setProviderAddressParts(parts);
+                  setStationName(parts.stationName || '');
+                  setVillageText(parts.villageName || parts.localAreaName || '');
                 }}
-                showVillage={false}
+                initialCoordinates={providerCoords}
+                onCoordinatesChange={(point) => setProviderCoords(point)}
               />
-            </div>
-
-            <div>
-              <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">পোস্ট অফিস নির্বাচন</span>
-              <LocationSearchInput
-                selectedLocation={selectedPostOffice}
-                onSelectLocation={setSelectedPostOffice}
-                locationType="post_office"
-                parentLocation={selectedLocation}
-                placeholder="পোস্ট অফিসের নাম বা পোস্ট কোড খুঁজুন..."
-              />
-            </div>
-
-            <div>
-              <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">গ্রাম / মহল্লা নির্বাচন</span>
-              <LocationSearchInput
-                selectedLocation={selectedVillage}
-                onSelectLocation={setSelectedVillage}
-                locationType="village"
-                parentLocation={selectedLocation}
-                placeholder="গ্রামের নাম খুঁজুন; না পেলে নিচে লিখুন..."
-              />
-            </div>
-
-            <div>
-              <label htmlFor="comm-village-text" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
-                তালিকায় না থাকলে গ্রাম / মহল্লার নাম লিখুন
-              </label>
-              <input
-                id="comm-village-text"
-                type="text"
-                value={villageText}
-                onChange={(e) => setVillageText(e.target.value)}
-                placeholder="যেমন: দক্ষিণ হুলাইন"
-                className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]"
-              />
-            </div>
-
-            <div className="rounded-xl border border-[#26785F] bg-[#081D16] p-3 space-y-2">
-              <div className="text-xs font-semibold text-[#C7DFD4]">দোকান / কর্মস্থলের সঠিক GPS অবস্থান</div>
-              <button type="button" onClick={captureProviderGps} className="w-full min-h-11 rounded-lg bg-[#14533D] border border-[#2B8A67] text-sm font-semibold text-white">বর্তমান জায়গার GPS পিন নিন</button>
               {providerGpsStatus && <p role="status" className="text-xs text-emerald-200">{providerGpsStatus}</p>}
-              {providerCoords && <p className="text-xs text-[#BBD6CB]">Lat: {providerCoords.lat.toFixed(6)} · Lng: {providerCoords.lng.toFixed(6)}</p>}
-              <p className="text-[11px] text-[#9CC0B1]">GPS নেওয়ার সময় দোকান/কর্মস্থলে উপস্থিত থাকুন। শুধু এলাকা নির্বাচন করলে মানচিত্রে আনুমানিক এলাকা দেখানো হবে, নির্দিষ্ট দোকানের অবস্থান নয়।</p>
             </div>
 
             <div>
