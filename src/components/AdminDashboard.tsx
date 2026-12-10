@@ -10,6 +10,7 @@ import type {
   PasswordResetRequest,
   ProviderProfile,
   ProviderCandidate,
+  ProviderClaimRequest,
   Review,
   ServiceCategory,
   ServiceCustomField,
@@ -30,6 +31,7 @@ export type AdminSection =
   | 'categories'
   | 'providers'
   | 'provider-candidates'
+  | 'provider-claims'
   | 'reviews'
   | 'locations'
   | 'users'
@@ -113,6 +115,7 @@ export function AdminDashboard({
   const [complaints, setComplaints] = useState<ComplaintTicket[]>([]);
   const [reviewsList, setReviewsList] = useState<(Review & { providerName?: string })[]>([]);
   const [providerCandidates, setProviderCandidates] = useState<ProviderCandidate[]>([]);
+  const [providerClaims, setProviderClaims] = useState<ProviderClaimRequest[]>([]);
   const [candidateSummary, setCandidateSummary] = useState({ total: 0, pending: 0, approved: 0, rejected: 0, matchedExistingProfiles: 0 });
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [notice, setNotice] = useState('');
@@ -178,7 +181,7 @@ export function AdminDashboard({
 
   async function loadAdminData() {
     try {
-      const [ov, usr, locs, cmp, aud, ntc, rev, candidates] = await Promise.all([
+      const [ov, usr, locs, cmp, aud, ntc, rev, candidates, claims] = await Promise.all([
         api.adminOverview(),
         api.adminUsers(),
         api.getLocationsHierarchy(),
@@ -187,6 +190,7 @@ export function AdminDashboard({
         api.getNotices(true),
         api.adminReviews(),
         api.adminProviderCandidates(),
+        api.adminProviderClaims(),
       ]);
       setStats(ov.stats);
       setSysConfig(ov.systemConfig);
@@ -198,6 +202,7 @@ export function AdminDashboard({
       setNoticesList(ntc.items);
       setReviewsList(rev.items);
       setProviderCandidates(candidates.items);
+      setProviderClaims(claims.items);
       setCandidateSummary(candidates.summary || { total: candidates.items.length, pending: candidates.items.filter((x) => x.status === 'pending_review').length, approved: candidates.items.filter((x) => x.status === 'approved').length, rejected: candidates.items.filter((x) => x.status === 'rejected').length, matchedExistingProfiles: 0 });
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'অ্যাডমিন ডেটা লোড হয়নি।');
@@ -395,6 +400,7 @@ export function AdminDashboard({
               ['categories', 'ক্যাটাগরি বিল্ডার'],
               ['providers', `কর্মী ও দোকান · প্রোফাইল যাচাই ${providers.filter((p) => p.verificationStatus === 'pending_review' || p.verificationStatus === 'unverified').length}`],
               ['provider-candidates', `নতুন প্রতিষ্ঠান/সেবাদাতা · অপেক্ষমাণ ${candidateSummary.pending}`],
+              ['provider-claims', `প্রোফাইল মালিকানা দাবি · অপেক্ষমাণ ${providerClaims.filter((item) => item.status === 'pending_review').length}`],
               ['reviews', 'রিভিউ মডারেশন'],
               ['locations', 'লোকেশন (থানা/ইউনিয়ন)'],
               ['users', 'ইউজার ও অ্যাডমিন'],
@@ -1226,6 +1232,60 @@ export function AdminDashboard({
             </div>
           ))}
         </div>
+      )}
+
+      {section === 'provider-claims' && (
+        <section className="rounded-2xl border border-emerald-700/50 bg-[#0D261D] p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-white">কমিউনিটি প্রোফাইলের মালিকানা দাবি</h3>
+              <p className="mt-1 text-xs text-[#BBD6CB]">ফোন নম্বর মিলে গেলেও মালিকানা স্বয়ংক্রিয়ভাবে দেওয়া হয় না। স্বাধীন প্রমাণ যাচাই ও Admin সিদ্ধান্ত বাধ্যতামূলক।</p>
+            </div>
+            <button type="button" onClick={() => void loadAdminData()} className="min-h-11 rounded-xl border border-emerald-500/50 px-4 py-3 text-sm font-bold text-emerald-100">রিফ্রেশ</button>
+          </div>
+          {providerClaims.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[#39765D] p-6 text-center text-sm text-[#BBD6CB]">এখনো কোনো মালিকানা দাবি জমা হয়নি।</div>
+          ) : providerClaims.map((claim) => {
+            const targetProfiles = claim.targetProviderIds.map((id) => providers.find((item) => item.id === id)).filter(Boolean);
+            return (
+              <article key={claim.id} className="rounded-xl border border-[#285943] bg-[#081D16] p-3 sm:p-4 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-bold text-sm text-white">{claim.claimantName}</div>
+                  <span className={`rounded-full px-3 py-1 text-xs font-bold ${claim.status === 'pending_review' ? 'bg-amber-900/60 text-amber-200' : claim.status === 'approved' ? 'bg-emerald-900/60 text-emerald-200' : 'bg-rose-900/60 text-rose-200'}`}>{claim.status === 'pending_review' ? 'যাচাই অপেক্ষমাণ' : claim.status === 'approved' ? 'অনুমোদিত' : 'প্রত্যাখ্যাত'}</span>
+                </div>
+                <div className="text-xs text-[#BBD6CB]">মোবাইল: {claim.claimantPhoneNormalized.slice(0, 4)}••••{claim.claimantPhoneNormalized.slice(-2)} · Claim ID: {claim.id}</div>
+                <div className="text-xs text-[#9CC0B1]">সম্ভাব্য প্রোফাইল: {targetProfiles.map((item) => item ? `${item.displayName} (${item.id})` : 'প্রোফাইল আর পাওয়া যাচ্ছে না').join(' · ')}</div>
+                <div className="text-xs text-[#9CC0B1]">নিয়ম: {claim.reason}</div>
+                {claim.verificationNotes && <div className="text-xs text-[#C7DFD4]">যাচাই নোট: {claim.verificationNotes}</div>}
+                {claim.decisionReason && <div className="text-xs text-[#C7DFD4]">সিদ্ধান্ত: {claim.decisionReason}</div>}
+                {claim.status === 'pending_review' && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button type="button" onClick={async () => {
+                      const options = targetProfiles.map((item) => item ? `${item.id} — ${item.displayName} [${item.entityKind}]` : '').filter(Boolean).join('\n');
+                      const targetProviderId = window.prompt('যে বিদ্যমান প্রোফাইলটি দাবিদারকে দিতে যাচাই করেছেন তার ID লিখুন:\n' + options);
+                      if (!targetProviderId) return;
+                      const method = window.prompt('স্বাধীন যাচাই-পদ্ধতি লিখুন: in_person / business_document / existing_contact / video_call / other');
+                      if (!method) return;
+                      const verificationNotes = window.prompt('কী প্রমাণ যাচাই করেছেন? কমপক্ষে ২০ অক্ষর লিখুন। শুধু ফোন নম্বর মিল যথেষ্ট নয়।');
+                      if (!verificationNotes || verificationNotes.trim().length < 20) { setError('যাচাই নোট কমপক্ষে ২০ অক্ষরের হতে হবে।'); return; }
+                      try {
+                        await api.adminReviewProviderClaim(claim.id, { status: 'approved', targetProviderId: targetProviderId.trim().split(' — ')[0], verificationMethod: method.trim() as 'in_person' | 'business_document' | 'existing_contact' | 'video_call' | 'other', verificationNotes });
+                        await loadAdminData(); onRefreshCatalog(); setNotice('বিদ্যমান প্রোফাইল ID ও ইতিহাস অক্ষত রেখে মালিকানা সংযুক্ত হয়েছে।');
+                      } catch (err) { setError(err instanceof Error ? err.message : 'মালিকানা দাবি অনুমোদন করা যায়নি।'); }
+                    }} className="min-h-11 rounded-xl bg-[#7DE0C1] px-4 py-2.5 text-sm font-bold text-[#05241B]">যাচাই করে মালিকানা দিন</button>
+                    <button type="button" onClick={async () => {
+                      const decisionReason = window.prompt('প্রত্যাখ্যানের কারণ লিখুন (কমপক্ষে ১০ অক্ষর):');
+                      if (!decisionReason || decisionReason.trim().length < 10) return;
+                      try { await api.adminReviewProviderClaim(claim.id, { status: 'rejected', decisionReason }); await loadAdminData(); setNotice('মালিকানা দাবি প্রত্যাখ্যান করা হয়েছে।'); }
+                      catch (err) { setError(err instanceof Error ? err.message : 'দাবি প্রত্যাখ্যান করা যায়নি।'); }
+                    }} className="min-h-11 rounded-xl border border-rose-500/40 px-4 py-2.5 text-sm text-rose-200">প্রত্যাখ্যান</button>
+                  </div>
+                )}
+                {claim.reviewedByName && <div className="text-[11px] text-[#82A998]">পর্যালোচক: {claim.reviewedByName} · {claim.reviewedAt ? new Date(claim.reviewedAt).toLocaleString('bn-BD') : ''}</div>}
+              </article>
+            );
+          })}
+        </section>
       )}
 
       {section === 'reviews' && (
