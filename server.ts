@@ -818,6 +818,11 @@ export function createApp() {
           createdAt: new Date().toISOString(),
         };
         db.passwordResetRequests.unshift(resetReq);
+        if (Array.isArray(db.passwordResetGrants)) {
+          for (const grant of db.passwordResetGrants) {
+            if (grant.userId === user.id && !grant.usedAt && !grant.revokedAt) grant.revokedAt = new Date().toISOString();
+          }
+        }
         appendAuditLog({ actorId: 'system', actorName: 'System', actorRole: 'customer', action: 'PASSWORD_RECOVERY_REQUESTED', entity: 'password_recovery', entityId: resetReq.id, summary: 'A human-assisted password recovery request was submitted.' });
         persistDb();
       }
@@ -1953,9 +1958,12 @@ export function createApp() {
 
   app.get('/api/admin/users', requireAdmin, (req: AuthedRequest, res) => {
     const db = getDb();
-    const visibleRecoveryRequests = req.authUser?.role === 'super_admin'
+    const visibleRecoveryRequests = (req.authUser?.role === 'super_admin'
       ? db.passwordResetRequests
-      : db.passwordResetRequests.filter((item) => !item.assignedReviewerId || item.assignedReviewerId === req.authUser?.userId);
+      : db.passwordResetRequests.filter((item) => !item.assignedReviewerId || item.assignedReviewerId === req.authUser?.userId))
+      .map((item) => item.status === 'approved' && item.grantExpiresAt && new Date(item.grantExpiresAt).getTime() <= Date.now()
+        ? { ...item, status: 'expired' as const }
+        : item);
     res.json({
       items: db.users.map(sanitizeUser),
       passwordResetRequests: visibleRecoveryRequests,
@@ -2019,7 +2027,7 @@ export function createApp() {
       }
       if (!Array.isArray(db.passwordResetGrants)) db.passwordResetGrants = [];
       for (const previous of db.passwordResetGrants) {
-        if (previous.requestId === request.id && !previous.usedAt && !previous.revokedAt) previous.revokedAt = new Date().toISOString();
+        if (previous.userId === targetUser.id && !previous.usedAt && !previous.revokedAt) previous.revokedAt = new Date().toISOString();
       }
       const rawToken = crypto.randomBytes(32).toString('base64url');
       const salt = crypto.randomBytes(16).toString('hex');
