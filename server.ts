@@ -1951,11 +1951,14 @@ export function createApp() {
     res.json(analytics);
   });
 
-  app.get('/api/admin/users', requireAdmin, (_req, res) => {
+  app.get('/api/admin/users', requireAdmin, (req: AuthedRequest, res) => {
     const db = getDb();
+    const visibleRecoveryRequests = req.authUser?.role === 'super_admin'
+      ? db.passwordResetRequests
+      : db.passwordResetRequests.filter((item) => !item.assignedReviewerId || item.assignedReviewerId === req.authUser?.userId);
     res.json({
       items: db.users.map(sanitizeUser),
-      passwordResetRequests: db.passwordResetRequests,
+      passwordResetRequests: visibleRecoveryRequests,
     });
   });
 
@@ -1969,6 +1972,9 @@ export function createApp() {
     if (reviewer.userId === targetUser.id) return res.status(403).json({ error: 'নিজের Password Recovery নিজে অনুমোদন করা যাবে না।' });
     const action = String(req.body?.action || '');
     const notes = typeof req.body?.notes === 'string' ? req.body.notes.trim().slice(0, 1200) : '';
+    if (!['pending', 'under_review', 'need_more_evidence'].includes(request.status)) {
+      return res.status(409).json({ error: 'এই Recovery Request ইতোমধ্যে চূড়ান্তভাবে নিষ্পত্তি হয়েছে।' });
+    }
 
     if (action === 'assign') {
       const assignedReviewerId = String(req.body?.assignedReviewerId || '');
