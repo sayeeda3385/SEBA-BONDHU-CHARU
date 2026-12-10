@@ -3190,26 +3190,55 @@ export function createApp() {
   // ---------------------------------------------------------------------------
   // CREATOR PRIVATE NOTES — exact account ownership, server-side encryption
   // ---------------------------------------------------------------------------
-  function privateNotesKey(): Buffer {
-    const secret = process.env.PRIVATE_NOTES_ENCRYPTION_KEY || process.env.SESSION_SECRET;
-    if (!secret || secret.trim().length < 32) {
-      throw new Error('PRIVATE_NOTES_ENCRYPTION_KEY or a stable SESSION_SECRET (32+ chars) is required.');
+  function privateNotesKey(secret: string): Buffer {
+    if (secret.trim().length < 32) {
+      throw new Error('Private notes encryption secret must be at least 32 characters.');
     }
     return crypto.createHash('sha256').update(`seba-private-notes:v1:${secret}`).digest();
   }
 
+  // Prefer KEY2 for new notes, but retain KEY1 and SESSION_SECRET as
+  // decryption fallbacks so notes encrypted before the key-name change remain readable.
+  function privateNotesEncryptionSecrets(): string[] {
+    return [
+      process.env.PRIVATE_NOTES_ENCRYPTION_KEY2,
+      process.env.PRIVATE_NOTES_ENCRYPTION_KEY,
+      process.env.SESSION_SECRET,
+    ].filter((value): value is string => Boolean(value && value.trim().length >= 32));
+  }
+
+  function activePrivateNotesKey(): Buffer {
+    const secrets = privateNotesEncryptionSecrets();
+    if (!secrets.length) {
+      throw new Error('PRIVATE_NOTES_ENCRYPTION_KEY2, PRIVATE_NOTES_ENCRYPTION_KEY, or SESSION_SECRET (32+ chars) is required.');
+    }
+    return privateNotesKey(secrets[0]);
+  }
+
   function encryptPrivateNote(value: { title: string; content: string }) {
     const iv = crypto.randomBytes(12);
-    const cipher = crypto.createCipheriv('aes-256-gcm', privateNotesKey(), iv);
+    const cipher = crypto.createCipheriv('aes-256-gcm', activePrivateNotesKey(), iv);
     const ciphertext = Buffer.concat([cipher.update(JSON.stringify(value), 'utf8'), cipher.final()]);
     return { iv: iv.toString('base64'), tag: cipher.getAuthTag().toString('base64'), ciphertext: ciphertext.toString('base64') };
   }
 
   function decryptPrivateNote(note: { iv: string; tag: string; ciphertext: string }): { title: string; content: string } {
-    const decipher = crypto.createDecipheriv('aes-256-gcm', privateNotesKey(), Buffer.from(note.iv, 'base64'));
-    decipher.setAuthTag(Buffer.from(note.tag, 'base64'));
-    const plaintext = Buffer.concat([decipher.update(Buffer.from(note.ciphertext, 'base64')), decipher.final()]).toString('utf8');
-    return JSON.parse(plaintext) as { title: string; content: string };
+    const secrets = privateNotesEncryptionSecrets();
+    if (!secrets.length) {
+      throw new Error('A valid private notes encryption secret (32+ chars) is required.');
+    }
+    let lastError: unknown;
+    for (const secret of secrets) {
+      try {
+        const decipher = crypto.createDecipheriv('aes-256-gcm', privateNotesKey(secret), Buffer.from(note.iv, 'base64'));
+        decipher.setAuthTag(Buffer.from(note.tag, 'base64'));
+        const plaintext = Buffer.concat([decipher.update(Buffer.from(note.ciphertext, 'base64')), decipher.final()]).toString('utf8');
+        return JSON.parse(plaintext) as { title: string; content: string };
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error('Unable to decrypt private note with configured keys.');
   }
 
   function requireCreatorOwner(req: AuthedRequest, res: Response): boolean {
