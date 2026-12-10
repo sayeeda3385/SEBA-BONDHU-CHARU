@@ -203,6 +203,28 @@ export interface ProviderCandidate {
   createdAt: string;
 }
 
+export type ProviderClaimStatus = 'pending_review' | 'approved' | 'rejected';
+export type ProviderClaimVerificationMethod = 'in_person' | 'business_document' | 'existing_contact' | 'video_call' | 'other';
+
+export interface ProviderClaimRequest {
+  id: string;
+  claimantUserId: string;
+  claimantName: string;
+  claimantPhoneNormalized: string;
+  targetProviderIds: string[];
+  status: ProviderClaimStatus;
+  reason: string;
+  assignedReviewerId?: string;
+  verificationMethod?: ProviderClaimVerificationMethod;
+  verificationNotes?: string;
+  decisionReason?: string;
+  reviewedByUserId?: string;
+  reviewedByName?: string;
+  createdAt: string;
+  updatedAt: string;
+  reviewedAt?: string;
+}
+
 export type BookingStatus =
   | 'draft'
   | 'pending_provider_response'
