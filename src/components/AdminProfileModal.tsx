@@ -10,12 +10,13 @@ interface AdminProfileModalProps {
   categories: ServiceCategory[];
   onClose: () => void;
   onUserUpdated: (user: UserAccount) => void;
+  onProviderUpdated?: () => void;
 }
 
 const valueOrDash = (value?: string | number | null) =>
   value === undefined || value === null || value === '' ? 'তথ্য দেওয়া হয়নি' : String(value);
 
-export function AdminProfileModal({ user, provider, categories, onClose, onUserUpdated }: AdminProfileModalProps) {
+export function AdminProfileModal({ user, provider, categories, onClose, onUserUpdated, onProviderUpdated }: AdminProfileModalProps) {
   const [editingUser, setEditingUser] = useState(false);
   const [editName, setEditName] = useState(user?.fullName || '');
   const [editPhone, setEditPhone] = useState(user?.phoneNormalized || '');
@@ -122,7 +123,7 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
         openingHours: providerHours, availableNow: providerAvailable,
         ...(lat !== undefined && lng !== undefined ? { lat, lng } : {}),
       });
-      setEditingProvider(false); setSaveNotice('সেবা প্রদানকারীর সম্পূর্ণ সম্পাদনযোগ্য তথ্য সংরক্ষণের অনুরোধ সফল হয়েছে।');
+      setEditingProvider(false); setSaveNotice('সেবা প্রদানকারীর তথ্য সংরক্ষণ হয়েছে।'); onProviderUpdated?.();
     } catch (error) { setSaveError(error instanceof Error ? error.message : 'সেবা প্রোফাইল সংরক্ষণ করা যায়নি।'); }
     finally { setSavingProvider(false); }
   }
