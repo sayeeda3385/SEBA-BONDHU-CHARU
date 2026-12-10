@@ -2540,9 +2540,9 @@ export function createApp() {
     const db = getDb();
     const provider = db.providers.find((p) => p.id === req.params.id);
     if (!provider) return res.status(404).json({ error: 'Provider not found.' });
-    const allowed = ['unverified', 'pending_review', 'verified', 'rejected', 'suspended'];
+    const allowed = ['unverified', 'pending_review', 'suspended'];
     if (!allowed.includes(verificationStatus)) {
-      return res.status(400).json({ error: 'Invalid verification status.' });
+      return res.status(400).json({ error: 'Verified/Rejected status must go through the evidence-based Provider Review Inbox.' });
     }
     provider.verificationStatus = verificationStatus;
     provider.updatedAt = new Date().toISOString();
@@ -2554,6 +2554,83 @@ export function createApp() {
       entity: 'provider_profile',
       entityId: provider.id,
       summary: `Updated ${provider.displayName} verificationStatus to ${verificationStatus}`,
+    });
+    await flushPersistentStore();
+    res.json({ provider });
+  });
+
+  // Review inbox for real Worker/Shop profiles submitted by users or registered by their owners.
+  app.get('/api/admin/provider-review', requireAdmin, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const pending = db.providers.filter((provider) =>
+      provider.verificationStatus === 'pending_review' || provider.verificationStatus === 'unverified'
+    );
+    const visible = req.authUser?.role === 'super_admin'
+      ? pending
+      : pending.filter((provider) => !provider.assignedReviewerId || provider.assignedReviewerId === req.authUser?.userId);
+    res.json({ items: visible.sort((a, b) => a.createdAt.localeCompare(b.createdAt)) });
+  });
+
+  app.patch('/api/admin/provider-review/:id', requireAdmin, async (req: AuthedRequest, res) => {
+    const db = getDb();
+    const provider = db.providers.find((item) => item.id === req.params.id);
+    if (!provider) return res.status(404).json({ error: 'প্রোফাইল পাওয়া যায়নি।' });
+    if (!['pending_review', 'unverified'].includes(provider.verificationStatus)) {
+      return res.status(409).json({ error: 'এই প্রোফাইলটি আর Pending Review অবস্থায় নেই।' });
+    }
+    const reviewer = req.authUser!;
+    if (provider.userId === reviewer.userId || provider.submittedByUserId === reviewer.userId) {
+      return res.status(403).json({ error: 'নিজের তৈরি/মালিকানাধীন প্রোফাইল নিজে যাচাই করা যাবে না।' });
+    }
+    if (provider.assignedReviewerId && provider.assignedReviewerId !== reviewer.userId && reviewer.role !== 'super_admin') {
+      return res.status(403).json({ error: 'এই প্রোফাইলটি অন্য Reviewer-এর দায়িত্বে রয়েছে।' });
+    }
+    const { action, assignedReviewerId, notes, verificationMethod, verificationNotes } = req.body || {};
+    const reviewNotes = typeof notes === 'string' ? notes.trim().slice(0, 1200) : '';
+
+    if (action === 'assign') {
+      const assigned = db.users.find((item) => item.id === String(assignedReviewerId || '') &&
+        ['admin', 'super_admin'].includes(item.role) && item.accountStatus === 'active');
+      if (!assigned) return res.status(400).json({ error: 'নির্বাচিত Reviewer সক্রিয় Admin নন।' });
+      provider.assignedReviewerId = assigned.id;
+      provider.reviewNotes = reviewNotes || 'পরিচয় ও প্রোফাইল যাচাইয়ের জন্য দায়িত্ব দেওয়া হয়েছে।';
+    } else if (action === 'approve') {
+      const methods = ['in_person', 'business_document', 'existing_contact', 'video_call', 'other'];
+      const proofNotes = typeof verificationNotes === 'string' ? verificationNotes.trim() : '';
+      if (!methods.includes(verificationMethod) || proofNotes.length < 20) {
+        return res.status(400).json({ error: 'স্বাধীন যাচাই-পদ্ধতি নির্বাচন করে কমপক্ষে ২০ অক্ষরের প্রমাণ-নোট লিখুন।' });
+      }
+      provider.verificationStatus = 'verified';
+      provider.verificationMethod = verificationMethod;
+      provider.verificationNotes = proofNotes.slice(0, 1200);
+      provider.reviewNotes = reviewNotes || 'স্বাধীন যাচাই সম্পন্ন হয়েছে।';
+      provider.reviewedByUserId = reviewer.userId;
+      provider.reviewedByName = reviewer.fullName;
+      provider.reviewedAt = new Date().toISOString();
+    } else if (action === 'reject') {
+      if (reviewNotes.length < 10) return res.status(400).json({ error: 'প্রত্যাখ্যানের কারণ কমপক্ষে ১০ অক্ষরে লিখুন।' });
+      provider.verificationStatus = 'rejected';
+      provider.reviewNotes = reviewNotes;
+      provider.reviewedByUserId = reviewer.userId;
+      provider.reviewedByName = reviewer.fullName;
+      provider.reviewedAt = new Date().toISOString();
+    } else if (action === 'need_more_info') {
+      if (reviewNotes.length < 10) return res.status(400).json({ error: 'আরও তথ্য চাওয়ার কারণ কমপক্ষে ১০ অক্ষরে লিখুন।' });
+      provider.verificationStatus = 'pending_review';
+      provider.reviewNotes = reviewNotes;
+    } else {
+      return res.status(400).json({ error: 'অবৈধ Provider Review action।' });
+    }
+
+    provider.updatedAt = new Date().toISOString();
+    appendAuditLog({
+      actorId: reviewer.userId,
+      actorName: reviewer.fullName,
+      actorRole: reviewer.role,
+      action: action === 'assign' ? 'PROVIDER_REVIEW_ASSIGNED' : action === 'approve' ? 'PROVIDER_VERIFICATION_APPROVED' : action === 'reject' ? 'PROVIDER_VERIFICATION_REJECTED' : 'PROVIDER_REVIEW_MORE_INFO',
+      entity: 'provider_profile',
+      entityId: provider.id,
+      summary: `Reviewed ${provider.entityKind} profile ${provider.id}: ${action}.`,
     });
     await flushPersistentStore();
     res.json({ provider });
