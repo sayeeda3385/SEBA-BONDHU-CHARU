@@ -395,6 +395,15 @@ export function AdminDashboard({
           <p className="text-xs text-[#9CC0B1]">
             Role: <span className="text-[#6EE7B7] font-semibold">{currentUser.role}</span> · সার্ভার-সাইড RBAC ও অডিট লগ সক্রিয়
           </p>
+          {currentUser.role === 'super_admin' && (
+            <button
+              type="button"
+              onClick={() => setSection('private-notes')}
+              className="mt-3 min-h-12 rounded-xl border-2 border-sky-400 bg-sky-800 px-5 py-3 text-sm font-bold text-white shadow-lg hover:bg-sky-700"
+            >
+              📘 আমার ব্যক্তিগত নোট খুলুন
+            </button>
+          )}
         </div>
         <div className="flex flex-wrap gap-2 bg-[#0D261D] border border-[#1E4A3A] p-2 rounded-2xl text-sm font-semibold shadow-lg">
           {(
