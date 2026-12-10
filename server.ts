@@ -28,6 +28,7 @@ import type {
   PasswordResetRequest,
   ProviderProfile,
   ProviderCandidate,
+  ProviderClaimRequest,
   QuotationLineItem,
   ServiceCategory,
   ServiceLocationType,
@@ -291,11 +292,19 @@ export function createApp() {
       return res.status(400).json({ error: 'নির্বাচিত এলাকা পাওয়া যায়নি। অনুগ্রহ করে আবার নির্বাচন করুন।' });
     }
     const primaryNormalizedPhone = phoneRes.normalized as string;
-    const existing = db.users.find((u) => u.phoneNormalized === primaryNormalizedPhone || (u.mobileNumbers || []).includes(primaryNormalizedPhone)) || db.providers.find((p) => p.phoneNormalized === primaryNormalizedPhone || (p.additionalPhones || []).includes(primaryNormalizedPhone));
-    if (existing) {
+    const existingUser = db.users.find((u) => u.phoneNormalized === primaryNormalizedPhone || (u.mobileNumbers || []).includes(primaryNormalizedPhone));
+    const phoneMatchedProviders = db.providers.filter((p) =>
+      p.phoneNormalized === primaryNormalizedPhone ||
+      p.altPhone === primaryNormalizedPhone ||
+      (p.additionalPhones || []).includes(primaryNormalizedPhone)
+    );
+    const claimableMatches = phoneMatchedProviders.filter((p) => p.userId === 'community-unclaimed');
+    const alreadyClaimedMatches = phoneMatchedProviders.filter((p) => p.userId !== 'community-unclaimed');
+    const canRequestProfileClaim = requestedRole === 'provider' || requestedRole === 'shop_owner';
+    if (existingUser || alreadyClaimedMatches.length > 0 || (phoneMatchedProviders.length > 0 && !canRequestProfileClaim)) {
       return res.status(409).json({
         error:
-          'এই মোবাইল নম্বরে ইতোমধ্যে একটি অ্যাকাউন্ট রয়েছে। অনুগ্রহ করে লগইন করুন অথবা পাসওয়ার্ড রিকভারির জন্য অ্যাডমিন সহায়তা অনুরোধ করুন।',
+          'এই মোবাইল নম্বরটি ইতোমধ্যে কোনো অ্যাকাউন্ট বা সংযুক্ত প্রোফাইলে ব্যবহৃত। লগইন/রিকভারি ব্যবহার করুন অথবা Admin সহায়তা নিন।',
       });
     }
 
@@ -317,8 +326,39 @@ export function createApp() {
 
     db.users.push(userRecord);
 
-    // If registering as provider/shop_owner, create initial pending_review profile
-    if (requestedRole === 'provider' || requestedRole === 'shop_owner') {
+    // A matching community listing is never auto-claimed. Create a review request
+    // and preserve the original profile ID, contributor, bookings, reviews and media.
+    let providerClaimRequest: ProviderClaimRequest | null = null;
+    if (claimableMatches.length > 0 && canRequestProfileClaim) {
+      if (!Array.isArray(db.providerClaimRequests)) db.providerClaimRequests = [];
+      const pendingForUser = db.providerClaimRequests.find((item) =>
+        item.claimantUserId === newUserId && item.status === 'pending_review'
+      );
+      providerClaimRequest = pendingForUser || {
+        id: `pcl-${crypto.randomUUID()}`,
+        claimantUserId: newUserId,
+        claimantName: userRecord.fullName,
+        claimantPhoneNormalized: primaryNormalizedPhone,
+        targetProviderIds: claimableMatches.map((item) => item.id),
+        status: 'pending_review',
+        reason: 'Registered phone matched an unclaimed community listing; independent ownership verification is required.',
+        createdAt: now,
+        updatedAt: now,
+      };
+      if (!pendingForUser) db.providerClaimRequests.unshift(providerClaimRequest);
+      appendAuditLog({
+        actorId: newUserId,
+        actorName: userRecord.fullName,
+        actorRole: userRecord.role,
+        action: 'PROVIDER_CLAIM_REQUESTED',
+        entity: 'provider_claim',
+        entityId: providerClaimRequest.id,
+        summary: `Submitted an ownership claim for ${claimableMatches.length} matching unclaimed profile(s); no automatic ownership transfer occurred.`,
+      });
+    }
+
+    // Create a new profile only when no existing community profile is awaiting a claim.
+    if ((requestedRole === 'provider' || requestedRole === 'shop_owner') && !providerClaimRequest) {
       const loc = registrationLocation!;
       const newProv: ProviderProfile = {
         id: `prv-${crypto.randomUUID()}`,
@@ -373,6 +413,7 @@ export function createApp() {
     setRefreshCookie(res, tokens);
     res.status(201).json({
       user: sanitizeUser(userRecord),
+      providerClaimRequest: providerClaimRequest ? { id: providerClaimRequest.id, status: providerClaimRequest.status, matchedProfileCount: providerClaimRequest.targetProviderIds.length } : null,
       ...tokens,
     });
   });
@@ -2303,6 +2344,87 @@ export function createApp() {
     });
     await flushPersistentStore();
     res.json({ item: candidate });
+  });
+
+  // Ownership claim review: phone matching only creates a request; it never proves ownership.
+  app.get('/api/admin/provider-claims', requireAdmin, (_req, res) => {
+    const db = getDb();
+    const items = Array.isArray(db.providerClaimRequests) ? db.providerClaimRequests : [];
+    res.json({ items: items.slice().sort((a, b) => a.status.localeCompare(b.status) || b.createdAt.localeCompare(a.createdAt)) });
+  });
+
+  app.patch('/api/admin/provider-claims/:id', requireAdmin, async (req: AuthedRequest, res) => {
+    const db = getDb();
+    if (!Array.isArray(db.providerClaimRequests)) db.providerClaimRequests = [];
+    const claim = db.providerClaimRequests.find((item) => item.id === req.params.id);
+    if (!claim) return res.status(404).json({ error: 'প্রোফাইল মালিকানা দাবির অনুরোধ পাওয়া যায়নি।' });
+    if (claim.status !== 'pending_review') return res.status(409).json({ error: 'এই অনুরোধটি ইতোমধ্যে পর্যালোচনা করা হয়েছে।' });
+
+    const { status, targetProviderId, verificationMethod, verificationNotes, decisionReason } = req.body || {};
+    const reviewer = req.authUser!;
+    if (reviewer.userId === claim.claimantUserId) return res.status(403).json({ error: 'নিজের মালিকানা দাবি নিজে অনুমোদন করা যাবে না।' });
+    const claimant = db.users.find((item) => item.id === claim.claimantUserId && item.accountStatus === 'active');
+    if (!claimant) return res.status(409).json({ error: 'দাবিদারের সক্রিয় অ্যাকাউন্ট পাওয়া যাচ্ছে না।' });
+
+    if (status === 'approved') {
+      const providerId = String(targetProviderId || '');
+      if (!claim.targetProviderIds.includes(providerId)) return res.status(400).json({ error: 'এই অনুরোধের সঙ্গে যুক্ত প্রোফাইল নির্বাচন করুন।' });
+      const provider = db.providers.find((item) => item.id === providerId);
+      if (!provider || provider.userId !== 'community-unclaimed') return res.status(409).json({ error: 'প্রোফাইলটি আর Claim-এর জন্য উন্মুক্ত নেই।' });
+      const expectedRole = provider.entityKind === 'shop' ? 'shop_owner' : 'provider';
+      if (claimant.role !== expectedRole) return res.status(409).json({ error: 'দাবিদারের Account Role ও প্রোফাইলের ধরন মিলছে না।' });
+      const methods = ['in_person', 'business_document', 'existing_contact', 'video_call', 'other'];
+      if (!methods.includes(verificationMethod) || typeof verificationNotes !== 'string' || verificationNotes.trim().length < 20) {
+        return res.status(400).json({ error: 'স্বাধীন যাচাই-পদ্ধতি নির্বাচন করে কমপক্ষে ২০ অক্ষরের যাচাই নোট লিখুন। শুধু ফোন নম্বর মিললেই মালিকানা প্রমাণ হয় না।' });
+      }
+      // Preserve the permanent Provider ID and all profile relationships. Only the owner link changes.
+      provider.userId = claimant.id;
+      provider.updatedAt = new Date().toISOString();
+      claim.status = 'approved';
+      claim.verificationMethod = verificationMethod;
+      claim.verificationNotes = verificationNotes.trim().slice(0, 1200);
+      claim.decisionReason = 'Ownership independently reviewed and approved.';
+      claim.reviewedByUserId = reviewer.userId;
+      claim.reviewedByName = reviewer.fullName;
+      claim.reviewedAt = new Date().toISOString();
+      claim.updatedAt = claim.reviewedAt;
+      appendAuditLog({
+        actorId: reviewer.userId,
+        actorName: reviewer.fullName,
+        actorRole: reviewer.role,
+        action: 'PROVIDER_CLAIM_APPROVED',
+        entity: 'provider_profile',
+        entityId: provider.id,
+        summary: `Approved ownership claim ${claim.id}; preserved Provider ID and existing profile history.`,
+      });
+      await flushPersistentStore();
+      return res.json({ claim, provider });
+    }
+
+    if (status === 'rejected') {
+      if (typeof decisionReason !== 'string' || decisionReason.trim().length < 10) {
+        return res.status(400).json({ error: 'প্রত্যাখ্যানের কারণ কমপক্ষে ১০ অক্ষরে লিখুন।' });
+      }
+      claim.status = 'rejected';
+      claim.decisionReason = decisionReason.trim().slice(0, 1000);
+      claim.reviewedByUserId = reviewer.userId;
+      claim.reviewedByName = reviewer.fullName;
+      claim.reviewedAt = new Date().toISOString();
+      claim.updatedAt = claim.reviewedAt;
+      appendAuditLog({
+        actorId: reviewer.userId,
+        actorName: reviewer.fullName,
+        actorRole: reviewer.role,
+        action: 'PROVIDER_CLAIM_REJECTED',
+        entity: 'provider_claim',
+        entityId: claim.id,
+        summary: `Rejected provider ownership claim ${claim.id} with a recorded reason.`,
+      });
+      await flushPersistentStore();
+      return res.json({ claim });
+    }
+
+    return res.status(400).json({ error: 'অনুরোধের অবস্থা approved অথবা rejected হতে হবে।' });
   });
 
   app.get('/api/admin/reviews', requireAdmin, (_req, res) => {
