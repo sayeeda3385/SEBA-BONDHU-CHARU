@@ -211,8 +211,11 @@ export function createApp() {
       '/api/auth/refresh',
       '/api/auth/setup-creator',
     ]).has(req.path);
+    // GET/HEAD/OPTIONS responses are read-only; do not rewrite the full JSONB state.
+    // This keeps nearby discovery and other read APIs from paying a database write round-trip.
+    const readOnlyRequest = req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS';
     res.json = ((body: unknown) => {
-      if (sessionPersistedByAuthHandler) {
+      if (sessionPersistedByAuthHandler || readOnlyRequest) {
         sendJson(body);
         return res;
       }
@@ -886,6 +889,13 @@ export function createApp() {
     const matchingLocIds = q
       ? new Set(searchLocations(db.locations, q).map((r) => r.location.id))
       : new Set<string>();
+    // Build lookup maps once instead of rescanning large collections per provider.
+    const categoryNamesById = new Map(db.categories.map((category) => [
+      category.id,
+      `${category.nameBn} ${category.nameEn}`,
+    ]));
+    const userAvatarById = new Map(db.users.map((user) => [user.id, user.profileImageUrl]));
+    const locationById = new Map(db.locations.map((location) => [location.id, location]));
 
     const results = db.providers
       .filter((p) => {
@@ -906,9 +916,8 @@ export function createApp() {
           }
         }
         if (q) {
-          const catNames = db.categories
-            .filter((c) => p.categoryIds.includes(c.id))
-            .map((c) => `${c.nameBn} ${c.nameEn}`)
+          const catNames = p.categoryIds
+            .map((id) => categoryNamesById.get(id) || '')
             .join(' ');
           const haystack = normalizeSearchText(
             `${p.displayName} ${p.shopName || ''} ${p.bioBn} ${p.bioEn} ${p.addressBn} ${p.addressEn} ${p.skills.join(' ')} ${catNames}`
@@ -924,7 +933,7 @@ export function createApp() {
       })
       .map((p) => {
         const legacyAreaMatch = !p.coordinateAccuracy && Array.isArray(p.serviceAreaIds)
-          ? p.serviceAreaIds.map((id) => db.locations.find((location) => location.id === id)).find((location) =>
+          ? p.serviceAreaIds.map((id) => locationById.get(id)).find((location) =>
               Boolean(location && Number.isFinite(p.lat) && Number.isFinite(p.lng) &&
                 Math.abs(location.lat - p.lat) < 0.00001 && Math.abs(location.lng - p.lng) < 0.00001)
             )
@@ -942,10 +951,10 @@ export function createApp() {
           refLat !== null && refLng !== null && hasDistanceCoordinates
             ? calculateDistanceKm(refLat, refLng, p.lat, p.lng)
             : null;
-        const linkedUser = db.users.find((user) => user.id === p.userId);
+        const linkedUserAvatar = userAvatarById.get(p.userId);
         return {
           ...p,
-          profileImageUrl: p.profileImageUrl || linkedUser?.profileImageUrl || undefined,
+          profileImageUrl: p.profileImageUrl || linkedUserAvatar || undefined,
           coordinateAccuracy,
           distanceKm,
         };
