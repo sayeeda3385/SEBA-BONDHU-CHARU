@@ -13,10 +13,10 @@ function completeProtectedState() {
   const mergeTargetId = PROTECTED_PROVIDER_MERGE_ALIASES[oldMergedId];
   return {
     categories: PROTECTED_CATEGORY_IDS.map((id) => ({ id })),
-    providers: PROTECTED_PROVIDER_BASELINE_IDS
-      .filter((id) => id !== oldMergedId)
-      .map((id) => ({ id }))
-      .concat([{ id: mergeTargetId, mergedFromProviderIds: [oldMergedId] }]),
+    providers: [
+      ...PROTECTED_PROVIDER_BASELINE_IDS.filter((id) => id !== oldMergedId).map((id) => ({ id })),
+      { id: mergeTargetId, mergedFromProviderIds: [oldMergedId] },
+    ],
   };
 }
 
