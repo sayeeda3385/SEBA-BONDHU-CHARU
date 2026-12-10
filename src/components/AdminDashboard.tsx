@@ -111,6 +111,7 @@ export function AdminDashboard({
   const [users, setUsers] = useState<UserAccount[]>([]);
   const [profileToView, setProfileToView] = useState<{ user: UserAccount | null; provider: ProviderProfile | null } | null>(null);
   const [resetReqs, setResetReqs] = useState<PasswordResetRequest[]>([]);
+  const [recoveryGrant, setRecoveryGrant] = useState<{ requestId: string; token: string; expiresAt: string; warning: string } | null>(null);
   const [locations, setLocations] = useState<LocationSearchResult[]>([]);
   const [complaints, setComplaints] = useState<ComplaintTicket[]>([]);
   const [reviewsList, setReviewsList] = useState<(Review & { providerName?: string })[]>([]);
@@ -404,7 +405,7 @@ export function AdminDashboard({
               ['reviews', 'রিভিউ মডারেশন'],
               ['locations', 'লোকেশন (থানা/ইউনিয়ন)'],
               ['users', 'ইউজার ও অ্যাডমিন'],
-              ...(currentUser.role === 'super_admin' ? [['password-recovery', `পাসওয়ার্ড রিকভারি ইনবক্স (${resetReqs.filter((r) => r.status === 'pending').length})`] as const] : []),
+              ...(['admin', 'super_admin'].includes(currentUser.role) ? [['password-recovery', `পাসওয়ার্ড রিকভারি ইনবক্স (${resetReqs.filter((r) => ['pending', 'under_review', 'need_more_evidence'].includes(r.status)).length})`] as const] : []),
               ['complaints', 'অভিযোগ'],
               ['audit', 'অডিট লগ'],
               ['publish', 'ফ্রি পাবলিশ'],
@@ -961,7 +962,109 @@ export function AdminDashboard({
           </div>
       )}
 
-      {section === 'password-recovery' && currentUser.role === 'super_admin' && (
+      {section === 'password-recovery' && ['admin', 'super_admin'].includes(currentUser.role) && (
+        <section className="rounded-2xl border border-emerald-700/50 bg-[#0D261D] p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-white">পাসওয়ার্ড রিকভারি ইনবক্স</h3>
+              <p className="mt-1 text-xs text-[#BBD6CB]">স্বাধীন পরিচয় যাচাই, reviewer assignment ও Creator oversight প্রযোজ্য। Password, hash, Recovery Code বা session token এখানে দেখানো হয় না।</p>
+            </div>
+            <button type="button" onClick={() => void loadAdminData()} className="min-h-11 rounded-xl border border-emerald-500/50 px-4 py-3 text-sm font-bold text-emerald-100">রিফ্রেশ করুন</button>
+          </div>
+          {recoveryGrant && (
+            <div className="rounded-xl border border-amber-500/50 bg-amber-950/30 p-3 space-y-2">
+              <div className="text-sm font-bold text-amber-100">একবার দেখানো Reset Grant · {recoveryGrant.requestId}</div>
+              <code className="block break-all rounded bg-[#081D16] p-3 text-xs text-white select-all">{recoveryGrant.token}</code>
+              <div className="text-xs text-amber-100">মেয়াদ: {new Date(recoveryGrant.expiresAt).toLocaleString('bn-BD')}</div>
+              <p className="text-xs text-amber-200">{recoveryGrant.warning}</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => { void navigator.clipboard?.writeText(recoveryGrant.token); }} className="min-h-11 rounded-lg border border-amber-500/50 px-3 py-2 text-xs font-bold text-amber-100">Grant কপি করুন</button>
+                <button type="button" onClick={() => setRecoveryGrant(null)} className="min-h-11 rounded-lg border border-[#39765D] px-3 py-2 text-xs text-[#C7DFD4]">Grant মুছে ফেলুন</button>
+              </div>
+            </div>
+          )}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="rounded-xl bg-[#081D16] p-3"><div className="text-[11px] text-[#9CC0B1]">মোট অনুরোধ</div><div className="text-xl font-bold text-white">{resetReqs.length}</div></div>
+            <div className="rounded-xl bg-[#081D16] p-3"><div className="text-[11px] text-[#9CC0B1]">অপেক্ষমাণ</div><div className="text-xl font-bold text-amber-300">{resetReqs.filter((r) => ['pending', 'under_review', 'need_more_evidence'].includes(r.status)).length}</div></div>
+            <div className="rounded-xl bg-[#081D16] p-3"><div className="text-[11px] text-[#9CC0B1]">অনুমোদিত</div><div className="text-xl font-bold text-sky-300">{resetReqs.filter((r) => r.status === 'approved').length}</div></div>
+            <div className="rounded-xl bg-[#081D16] p-3"><div className="text-[11px] text-[#9CC0B1]">সম্পন্ন</div><div className="text-xl font-bold text-emerald-300">{resetReqs.filter((r) => r.status === 'completed').length}</div></div>
+          </div>
+          {resetReqs.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[#39765D] p-6 text-center text-sm text-[#BBD6CB]">এখনো কোনো পাসওয়ার্ড রিকভারি অনুরোধ পাওয়া যায়নি।</div>
+          ) : (
+            <div className="space-y-3">
+              {[...resetReqs].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).map((r) => {
+                const targetUser = users.find((user) => user.id === r.userId);
+                const canApprove = targetUser?.role !== 'super_admin' && (targetUser?.role !== 'admin' || currentUser.role === 'super_admin');
+                const isOpen = ['pending', 'under_review', 'need_more_evidence'].includes(r.status);
+                const statusLabel: Record<string, string> = {
+                  pending: 'অপেক্ষমাণ', under_review: 'পর্যালোচনায়', need_more_evidence: 'আরও প্রমাণ প্রয়োজন',
+                  approved: 'অনুমোদিত', rejected: 'প্রত্যাখ্যাত', expired: 'মেয়াদোত্তীর্ণ',
+                  completed: 'সম্পন্ন', cancelled: 'বাতিল',
+                };
+                return (
+                  <article key={r.id} className="rounded-xl border border-[#285943] bg-[#081D16] p-3 sm:p-4 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="font-bold text-sm text-white">{r.fullName} · {targetUser?.role || 'Unknown role'}</div>
+                      <span className={`rounded-full min-h-10 px-3 py-2 text-xs font-bold ${r.status === 'pending' || r.status === 'need_more_evidence' ? 'bg-amber-900/60 text-amber-200' : r.status === 'completed' ? 'bg-emerald-900/60 text-emerald-200' : r.status === 'rejected' || r.status === 'cancelled' ? 'bg-rose-900/60 text-rose-200' : 'bg-sky-900/60 text-sky-200'}`}>{statusLabel[r.status] || r.status}</span>
+                    </div>
+                    <div className="text-xs text-[#BBD6CB]">মোবাইল: {r.phoneNormalized.slice(0, 4)}••••{r.phoneNormalized.slice(-2)} · User ID: {r.userId}</div>
+                    <div className="text-xs text-[#BBD6CB]">কারণ: {r.reason || 'কারণ উল্লেখ করা হয়নি'}</div>
+                    <div className="text-[11px] text-[#82A998]">Request ID: {r.id} · {new Date(r.createdAt).toLocaleString('bn-BD')} · দায়িত্বপ্রাপ্ত: {users.find((u) => u.id === r.assignedReviewerId)?.fullName || 'নির্ধারিত নয়'}</div>
+                    {r.reviewNotes && <div className="text-xs text-[#C7DFD4]">Review Note: {r.reviewNotes}</div>}
+                    {r.verificationNotes && <div className="text-xs text-[#C7DFD4]">Verification: {r.verificationNotes}</div>}
+                    {r.grantExpiresAt && <div className="text-xs text-[#9CC0B1]">Grant expiry: {new Date(r.grantExpiresAt).toLocaleString('bn-BD')}</div>}
+                    {isOpen && (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <button type="button" onClick={async () => {
+                          const reviewers = users.filter((u) => ['admin', 'super_admin'].includes(u.role) && u.accountStatus === 'active');
+                          const chosen = window.prompt('দায়িত্বপ্রাপ্ত Admin-এর User ID লিখুন:\n' + reviewers.map((u) => `${u.id} — ${u.fullName}`).join('\n'), r.assignedReviewerId || '');
+                          if (!chosen) return;
+                          try { await api.adminReviewPasswordRecovery(r.id, { action: 'assign', assignedReviewerId: chosen.trim().split(' — ')[0], notes: 'স্বাধীন পরিচয় যাচাইয়ের জন্য reviewer assigned.' }); await loadAdminData(); setNotice('Recovery reviewer দায়িত্ব পেয়েছেন।'); }
+                          catch (err) { setError(err instanceof Error ? err.message : 'Reviewer assign করা যায়নি।'); }
+                        }} className="min-h-11 rounded-lg border border-sky-500/40 px-3 py-2 text-xs text-sky-200">Reviewer দিন</button>
+                        <button type="button" onClick={async () => {
+                          try { await api.adminReviewPasswordRecovery(r.id, { action: 'under_review', notes: 'পরিচয় যাচাই চলছে।' }); await loadAdminData(); setNotice('Recovery request পর্যালোচনায় নেওয়া হয়েছে।'); }
+                          catch (err) { setError(err instanceof Error ? err.message : 'Status update করা যায়নি।'); }
+                        }} className="min-h-11 rounded-lg border border-amber-500/40 px-3 py-2 text-xs text-amber-200">পর্যালোচনা শুরু</button>
+                        <button type="button" onClick={async () => {
+                          const notes = window.prompt('আরও কী প্রমাণ প্রয়োজন? কারণ লিখুন:');
+                          if (!notes || notes.trim().length < 10) return;
+                          try { await api.adminReviewPasswordRecovery(r.id, { action: 'need_more_evidence', notes }); await loadAdminData(); setNotice('আরও প্রমাণ চাওয়া হয়েছে।'); }
+                          catch (err) { setError(err instanceof Error ? err.message : 'Request update করা যায়নি।'); }
+                        }} className="min-h-11 rounded-lg border border-violet-500/40 px-3 py-2 text-xs text-violet-200">আরও প্রমাণ</button>
+                        {canApprove && (
+                          <button type="button" onClick={async () => {
+                            const method = window.prompt('স্বাধীন যাচাই-পদ্ধতি: in_person / known_contact / business_document / video_call / other');
+                            if (!method) return;
+                            const verificationNotes = window.prompt('কোন প্রমাণ স্বাধীনভাবে যাচাই করেছেন? কমপক্ষে ২০ অক্ষর লিখুন।');
+                            if (!verificationNotes || verificationNotes.trim().length < 20) { setError('Verification note কমপক্ষে ২০ অক্ষরের হতে হবে।'); return; }
+                            const notes = window.prompt('অতিরিক্ত Review Note (ঐচ্ছিক):') || '';
+                            try {
+                              const result = await api.adminReviewPasswordRecovery(r.id, { action: 'approve', verificationMethod: method.trim() as 'in_person' | 'known_contact' | 'business_document' | 'video_call' | 'other', verificationNotes, notes });
+                              if (result.grantToken && result.grantExpiresAt) setRecoveryGrant({ requestId: r.id, token: result.grantToken, expiresAt: result.grantExpiresAt, warning: result.handoffWarning || 'নিরাপদ সরাসরি handoff ছাড়া এই Grant শেয়ার করবেন না।' });
+                              await loadAdminData(); setNotice('পরিচয় যাচাই অনুমোদিত হয়েছে; একবারের Reset Grant তৈরি হয়েছে।');
+                            } catch (err) { setError(err instanceof Error ? err.message : 'Recovery approve করা যায়নি।'); }
+                          }} className="min-h-11 rounded-lg bg-[#7DE0C1] px-3 py-2 text-xs font-bold text-[#05241B]">যাচাই করে অনুমোদন</button>
+                        )}
+                        <button type="button" onClick={async () => {
+                          const notes = window.prompt('প্রত্যাখ্যানের কারণ লিখুন (কমপক্ষে ১০ অক্ষর):');
+                          if (!notes || notes.trim().length < 10) return;
+                          try { await api.adminReviewPasswordRecovery(r.id, { action: 'reject', notes }); await loadAdminData(); setNotice('Recovery request প্রত্যাখ্যান করা হয়েছে।'); }
+                          catch (err) { setError(err instanceof Error ? err.message : 'Request reject করা যায়নি।'); }
+                        }} className="min-h-11 rounded-lg border border-rose-500/40 px-3 py-2 text-xs text-rose-200">প্রত্যাখ্যান</button>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+          <p className="text-[11px] text-amber-200">নিরাপত্তা: Reset Grant ১৫ মিনিটের single-use token; database-এ শুধু hash থাকে। Grant কেবল স্বাধীনভাবে যাচাই করা ব্যক্তিকে নিরাপদ সরাসরি handoff করুন—SMS/Email/Chat-এ পাঠাবেন না। Creator/Super Admin-এর নিজের Recovery অ্যাপের বাইরে break-glass verification-এ হবে।</p>
+        </section>
+      )}
+
+
         <section className="rounded-2xl border border-emerald-700/50 bg-[#0D261D] p-4 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
