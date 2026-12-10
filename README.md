@@ -1828,3 +1828,39 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 **Status Recording:** প্রতিটি test item-এর ফলাফল PASS / FAIL / PARTIAL / NOT TESTED, test date, environment, commit/deploy SHA এবং evidence path-সহ নথিভুক্ত করতে হবে। README-তে Standard যোগ হওয়া বা CI build pass-কে বাস্তব Registration Feature-এর acceptance PASS হিসেবে গণ্য করা যাবে না।
 
 **Change Control:** বাস্তবায়ন কেবল sayeeda3385/SEBA-BONDHU-CHARU-এর preview/verified-foundation branch ও নির্ধারিত Preview environment-এ। এই Specification যুক্ত করার কারণে কোনো database reset/seed/migration/data edit অনুমোদিত নয়। ২৭টি user-added Category, protected provider profiles ও অন্যান্য Preview data অক্ষত রাখতে হবে; ৮৬টি বাদ দেওয়া পুরোনো profile restore/import করা যাবে না। main, archival branches, Production এবং PRINT CHARU অপরিবর্তিত থাকবে।
+
+
+## ৩২.২৩ — সকল নিবন্ধন ফর্মে একক ঠিকানা ও GPS নির্বাচন ব্যবস্থা (১১ ডিসেম্বর ২০২৬)
+
+এই অংশটি সকল Registration Form-এ একই Shared Component ও একই আচরণে ব্যবহার করতে হবে। Public Customer/Provider Registration, Admin-created Worker/Shop এবং ভবিষ্যতের যেকোনো account/provider/shop registration form-এ আলাদা GPS বা ঠিকানা-নির্বাচন logic তৈরি করা যাবে না। Canonical component: `src/components/RegistrationLocationSelector.tsx`; প্রয়োজন হলে সব ফর্মকে এই component-এ migrate করতে হবে।
+
+### ব্যবহারকারীর দৃশ্যমান নির্দেশনা
+- **সঠিক GPS লোকেশন নির্বাচন**
+- “ঠিকানার এলাকার আনুমানিক পিন নয়—ম্যাপে বাড়ি/দোকানের জায়গা নিজে ঠিক করুন।”
+- “ম্যাপ খুলে লোকেশন বাছুন”
+- “এই জায়গার সঠিক GPS লোকেশন নিন”
+- “GPS না নিলে ঠিকানার প্রশাসনিক অংশ ও এলাকা দিয়ে আনুমানিক অবস্থান খুঁজুন; অনিশ্চিত হলে কোনো ভুল অবস্থান সংরক্ষণ হবে না।”
+- “ঠিকানার প্রশাসনিক অংশ / অতিরিক্ত ঠিকানা”
+- “ঠিকানা থেকে সম্ভাব্য GPS খুঁজুন”
+
+### বাধ্যতামূলক আচরণ
+1. GPS permission দিলে বর্তমান ডিভাইসের high-accuracy coordinate নিতে হবে; অনুমতি না থাকলে manual address/map selection চলবে।
+2. ব্যবহারকারীকে বাড়ি/দোকানের নির্দিষ্ট জায়গা নিজে map pin দিয়ে বাছাই করার সুযোগ দিতে হবে; শুধু এলাকার centroid/approximate pin-কে exact GPS বলা যাবে না।
+3. GPS না নিলে Division, District, Upazila/Thana, Union/Municipality/City Corporation, Ward, Village/Area এবং অতিরিক্ত ঠিকানা মিলিয়ে সম্ভাব্য অবস্থান খুঁজতে হবে।
+4. Geocoding result একাধিক হলে ব্যবহারকারীকে candidate দেখে নিজে নির্বাচন করতে হবে। Candidate না পেলে বা নির্ভরযোগ্যতা অনিশ্চিত হলে coordinate `null` থাকবে এবং UI-তে Location Missing দেখাতে হবে; কোনো fallback, centroid, 0,0 বা default Dhaka/Chattogram coordinate সংরক্ষণ করা যাবে না।
+5. Coordinate-এর precision আলাদা করে `exact` অথবা `area` হিসেবে সংরক্ষণ করতে হবে। Area-level candidate-কে কখনো exact হিসেবে দেখানো যাবে না।
+6. ঠিকানার প্রশাসনিক অংশ, গ্রাম/এলাকা বা বিস্তারিত ঠিকানা পরিবর্তন করলে আগের GPS coordinate ও candidate বাতিল হবে; পুরোনো coordinate নীরবে পুনর্ব্যবহার করা যাবে না।
+7. একই component, field labels, validation, precision indicator, error state এবং mobile-friendly layout সকল নিবন্ধন ফর্মে ব্যবহার করতে হবে।
+8. একই নির্বাচিত coordinate Backend, provider profile, nearby search, map, distance calculation ও AI location context-এ ব্যবহার করতে হবে।
+9. Address hierarchy-তে Post Office বাধ্যতামূলক field নয়; Upazila ও Police Station/Thana আলাদা entity থাকবে।
+10. এই কাজ Preview branch/Preview database-এর জন্য; Production, PRINT CHARU এবং বিদ্যমান user-created category/profile data অপরিবর্তিত রাখতে হবে।
+
+### Acceptance Tests
+- Customer, Provider, Admin-created Worker ও Admin-created Shop registration-এ একই GPS/Address UI দেখা যায়।
+- GPS exact, map pin exact, address candidate area, no-result/uncertain এবং permission-denied—প্রতিটি path আলাদাভাবে পরীক্ষা হবে।
+- ঠিকানা বদলালে coordinate null হয়; পুরোনো coordinate payload-এ যায় না।
+- Candidate নির্বাচন না করা পর্যন্ত candidate coordinate save হয় না।
+- Uncertain/no-result অবস্থায় Location Missing থাকে; ভুল pin বা fallback save হয় না।
+- Android mobile-এ map selection, keyboard, dropdown cascade ও submit কাজ করে।
+
+**Implementation note (১১ ডিসেম্বর ২০২৬):** Preview code review-এ `RegistrationLocationSelector` Public `AuthModal` এবং AdminDashboard-এর Worker/Shop creation-এ ব্যবহৃত পাওয়া গেছে। অন্য registration surface যোগ হলে একই component reuse বাধ্যতামূলক। বর্তমানে `MapPinPicker` Google Maps external pin-and-coordinate workflow ব্যবহার করে; embedded draggable map picker হিসেবে একে গণ্য করা যাবে না। Full end-to-end map/GPS, geocoding accuracy, backend persistence এবং Android acceptance tests এখনও আলাদাভাবে সম্পন্ন ও প্রমাণ করতে হবে।
