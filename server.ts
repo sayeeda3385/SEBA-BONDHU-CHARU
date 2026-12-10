@@ -2355,7 +2355,7 @@ export function createApp() {
     if (shopName !== undefined) target.shopName = String(shopName).trim().slice(0,120);
     if (shopType !== undefined) target.shopType = String(shopType).trim().slice(0,120);
     if (locationId !== undefined) { if (locationId && !db.locations.some((item)=>item.id===locationId)) return res.status(400).json({error:'নির্বাচিত ঠিকানা পাওয়া যায়নি।'}); target.locationId = locationId || null; }
-    for (const [key,value] of Object.entries({divisionId,districtId,upazilaId,policeStationId,policeStationName,municipalityId,cityCorporationId,unionOrAreaId,wardId,wardName,localAreaName,villageName,stationName,detailedAddress}) as Array<[keyof UserAccount, unknown]>) {
+    for (const [key,value] of Object.entries({divisionId,districtId,upazilaId,policeStationId,policeStationName,municipalityId,cityCorporationId,unionOrAreaId,wardId,wardName,localAreaName,villageName,stationName,detailedAddress}) as Array<[string, unknown]>) {
       if (value !== undefined) (target as any)[key] = typeof value === 'string' ? value.trim().slice(0,500) : value;
     }
     if (startingWage !== undefined) { const wage = startingWage === null || startingWage === '' ? null : Number(startingWage); if (wage !== null && (!Number.isFinite(wage) || wage < 0)) return res.status(400).json({error:'শুরুর মজুরি সঠিক নয়।'}); target.startingWage = wage; }
