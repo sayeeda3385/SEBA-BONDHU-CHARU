@@ -24,6 +24,7 @@ import { PrivateNotesWorkspace } from './PrivateNotesWorkspace';
 import { AdminProfileModal } from './AdminProfileModal';
 import { ProfileImagePicker } from './ProfileImagePicker';
 import { RegistrationLocationSelector, type RegistrationAddressParts } from './RegistrationLocationSelector';
+import { AddressHierarchySelect } from './AddressHierarchySelect';
 
 export type AdminSection =
   | 'overview'
