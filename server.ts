@@ -61,6 +61,21 @@ type RoutingPoint = { lat: number; lng: number };
 const roadDistanceCache = new Map<string, number | null>();
 let lastRoutingRequestAt = 0;
 let routingQueue: Promise<void> = Promise.resolve();
+const recoveryRequestAttempts = new Map<string, number[]>();
+
+function allowRecoveryRequest(ip: string, phone: string): boolean {
+  const now = Date.now();
+  const keys = [`ip:${ip}`, `phone:${phone}`];
+  const recentByKey = keys.map((key) => (recoveryRequestAttempts.get(key) || []).filter((time) => now - time < 60 * 60 * 1000));
+  if (recentByKey.some((recent) => recent.length >= 5)) return false;
+  keys.forEach((key, index) => recoveryRequestAttempts.set(key, [...recentByKey[index], now]));
+  if (recoveryRequestAttempts.size > 5000) {
+    for (const [key, times] of recoveryRequestAttempts) {
+      if (!times.some((time) => now - time < 60 * 60 * 1000)) recoveryRequestAttempts.delete(key);
+    }
+  }
+  return true;
+}
 
 async function getRoadDistances(origin: RoutingPoint, destinations: RoutingPoint[]): Promise<(number | null)[]> {
   const valid = (p: RoutingPoint) => Number.isFinite(p.lat) && Number.isFinite(p.lng) &&
@@ -803,8 +818,9 @@ export function createApp() {
     if (!phoneRes.valid || !phoneRes.normalized) {
       return res.status(400).json({ error: phoneRes.error });
     }
-    const rate = checkLoginRateLimit(phoneRes.normalized);
-    if (!rate.allowed) return res.status(429).json({ error: 'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
+    if (!allowRecoveryRequest(req.ip || 'unknown', phoneRes.normalized)) {
+      return res.status(429).json({ error: 'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
+    }
     const db = getDb();
     const trackingToken = crypto.randomBytes(32).toString('base64url');
     const trackingSalt = crypto.randomBytes(16).toString('hex');
@@ -834,7 +850,6 @@ export function createApp() {
       appendAuditLog({ actorId: 'system', actorName: 'System', actorRole: 'customer', action: 'PASSWORD_RECOVERY_REQUESTED', entity: 'password_recovery', entityId: resetReq.id, summary: 'A human-assisted password recovery request was submitted.' });
     }
     // Track every submission with the same public response; decoy rows for unknown/rate-limited accounts are hidden from the Admin inbox.
-    recordLoginFailure(phoneRes.normalized);
     persistDb();
     res.json({
       ok: true,
