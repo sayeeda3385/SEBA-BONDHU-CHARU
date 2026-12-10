@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { neon } from '@neondatabase/serverless';
+import { normalizeBdPhone } from '../lib/domain';
 import type {
   AuditLogEntry,
   BangladeshLocation,
@@ -155,6 +156,29 @@ export function hashToken(raw: string): string {
   return crypto.createHash('sha256').update(raw).digest('hex');
 }
 
+/**
+ * Reads the current phone-array field when present, otherwise falls back to the
+ * legacy phoneNumbers field. The primary number is excluded because older
+ * records stored it in both the primary field and the array.
+ */
+export function normalizeLegacyPhoneNumbers(primaryPhone: string, currentValue: unknown, legacyValue: unknown): string[] {
+  const source = Array.isArray(currentValue)
+    ? currentValue
+    : Array.isArray(legacyValue)
+      ? legacyValue
+      : [];
+  const primary = normalizeBdPhone(primaryPhone).normalized || primaryPhone;
+  const result: string[] = [];
+  for (const raw of source) {
+    if (typeof raw !== 'string' || !raw.trim()) continue;
+    const parsed = normalizeBdPhone(raw);
+    if (!parsed.valid || !parsed.normalized || parsed.normalized === primary || result.includes(parsed.normalized)) continue;
+    result.push(parsed.normalized);
+    if (result.length === 4) break;
+  }
+  return result;
+}
+
 export function createInitialDbForEnv(productionClean = isProductionCleanMode()): DatabaseState {
   if (productionClean) {
     return {
@@ -228,6 +252,17 @@ export async function initializePersistentStore(): Promise<void> {
     cachedState = rows[0].state as DatabaseState;
     persistenceRevision = Number(rows[0].revision || 0);
     if (!cachedState || !Array.isArray(cachedState.users) || !Array.isArray(cachedState.locations)) throw new Error('Neon app_state contains invalid application state; refusing to start.');
+    // Read legacy phoneNumbers arrays without dropping existing contacts or
+    // performing a database migration. The normalized aliases stay in memory
+    // and are persisted only with the next normal application-state write.
+    for (const user of cachedState.users) {
+      const legacy = (user as typeof user & { phoneNumbers?: unknown }).phoneNumbers;
+      user.mobileNumbers = normalizeLegacyPhoneNumbers(user.phoneNormalized, user.mobileNumbers, legacy);
+    }
+    for (const provider of cachedState.providers) {
+      const legacy = (provider as typeof provider & { phoneNumbers?: unknown }).phoneNumbers;
+      provider.additionalPhones = normalizeLegacyPhoneNumbers(provider.phoneNormalized, provider.additionalPhones, legacy);
+    }
     const existingCategoryIds = new Set(cachedState.categories.map((category) => category.id));
     const missingSeedCategories = SEED_CATEGORIES.filter((category) => !existingCategoryIds.has(category.id));
     if (missingSeedCategories.length > 0) {
