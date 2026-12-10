@@ -187,10 +187,22 @@ export const api = {
     }),
 
   requestPasswordReset: (body: { phone: string; reason: string }) =>
-    requestJson<{ ok: boolean; message: string; requestId?: string }>(
+    requestJson<{ ok: boolean; message: string; trackingToken: string; trackingInstructions: string }>(
       '/api/auth/password-reset/request',
       { method: 'POST', body: JSON.stringify(body) }
     ),
+
+  getPasswordRecoveryStatus: (trackingToken: string) =>
+    requestJson<{
+      status: PasswordResetRequest['status'];
+      reviewNotes: string | null;
+      createdAt: string;
+      reviewedAt: string | null;
+      grantExpiresAt: string | null;
+      message: string;
+    }>('/api/auth/password-reset/status', {
+      method: 'POST', body: JSON.stringify({ trackingToken }),
+    }),
 
   // Creator-only encrypted private notes
   getPrivateNotes: () =>
