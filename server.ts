@@ -2350,7 +2350,12 @@ export function createApp() {
   app.get('/api/admin/provider-claims', requireAdmin, (_req, res) => {
     const db = getDb();
     const items = Array.isArray(db.providerClaimRequests) ? db.providerClaimRequests : [];
-    res.json({ items: items.slice().sort((a, b) => a.status.localeCompare(b.status) || b.createdAt.localeCompare(a.createdAt)) });
+    res.json({ items: items.slice().sort((a, b) => a.status.localeCompare(b.status) || b.createdAt.localeCompare(a.createdAt)).map((claim) => ({
+      ...claim,
+      targetProfiles: claim.targetProviderIds.map((id) => db.providers.find((provider) => provider.id === id))
+        .filter((provider): provider is ProviderProfile => Boolean(provider))
+        .map((provider) => ({ id: provider.id, displayName: provider.displayName, entityKind: provider.entityKind })),
+    })) });
   });
 
   app.patch('/api/admin/provider-claims/:id', requireAdmin, async (req: AuthedRequest, res) => {
@@ -2371,6 +2376,10 @@ export function createApp() {
       if (!claim.targetProviderIds.includes(providerId)) return res.status(400).json({ error: 'এই অনুরোধের সঙ্গে যুক্ত প্রোফাইল নির্বাচন করুন।' });
       const provider = db.providers.find((item) => item.id === providerId);
       if (!provider || provider.userId !== 'community-unclaimed') return res.status(409).json({ error: 'প্রোফাইলটি আর Claim-এর জন্য উন্মুক্ত নেই।' });
+      const phoneStillMatches = provider.phoneNormalized === claim.claimantPhoneNormalized ||
+        provider.altPhone === claim.claimantPhoneNormalized ||
+        (provider.additionalPhones || []).includes(claim.claimantPhoneNormalized);
+      if (!phoneStillMatches) return res.status(409).json({ error: 'প্রোফাইলের যোগাযোগ নম্বর পরিবর্তিত হয়েছে; নতুন করে যাচাই প্রয়োজন।' });
       const expectedRole = provider.entityKind === 'shop' ? 'shop_owner' : 'provider';
       if (claimant.role !== expectedRole) return res.status(409).json({ error: 'দাবিদারের Account Role ও প্রোফাইলের ধরন মিলছে না।' });
       const methods = ['in_person', 'business_document', 'existing_contact', 'video_call', 'other'];
