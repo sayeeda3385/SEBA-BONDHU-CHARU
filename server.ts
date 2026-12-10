@@ -2300,7 +2300,7 @@ export function createApp() {
   });
 
   app.put('/api/admin/users/:id/profile', requireAdmin, async (req: AuthedRequest, res) => {
-    const { fullName, phone, mobileNumbers, email, profileImageUrl } = req.body || {};
+    const { fullName, phone, mobileNumbers, email, profileImageUrl, shopName, shopType, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, detailedAddress, startingWage, mapLat, mapLng } = req.body || {};
     const db = getDb();
     const target = db.users.find((user) => user.id === req.params.id);
     if (!target) return res.status(404).json({ error: 'ব্যবহারকারী পাওয়া যায়নি।' });
@@ -2351,6 +2351,17 @@ export function createApp() {
       }
       if (profileImageUrl) target.profileImageUrl = profileImageUrl;
       else delete target.profileImageUrl;
+    }
+    if (shopName !== undefined) target.shopName = String(shopName).trim().slice(0,120);
+    if (shopType !== undefined) target.shopType = String(shopType).trim().slice(0,120);
+    if (locationId !== undefined) { if (locationId && !db.locations.some((item)=>item.id===locationId)) return res.status(400).json({error:'নির্বাচিত ঠিকানা পাওয়া যায়নি।'}); target.locationId = locationId || null; }
+    for (const [key,value] of Object.entries({divisionId,districtId,upazilaId,policeStationId,policeStationName,municipalityId,cityCorporationId,unionOrAreaId,wardId,wardName,localAreaName,villageName,stationName,detailedAddress}) as Array<[keyof UserAccount, unknown]>) {
+      if (value !== undefined) (target as any)[key] = typeof value === 'string' ? value.trim().slice(0,500) : value;
+    }
+    if (startingWage !== undefined) { const wage = startingWage === null || startingWage === '' ? null : Number(startingWage); if (wage !== null && (!Number.isFinite(wage) || wage < 0)) return res.status(400).json({error:'শুরুর মজুরি সঠিক নয়।'}); target.startingWage = wage; }
+    if (mapLat !== undefined || mapLng !== undefined) {
+      if (mapLat === null && mapLng === null || mapLat === '' && mapLng === '') { target.mapLat = null; target.mapLng = null; }
+      else { const lat = Number(mapLat), lng = Number(mapLng); if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180 || (lat===0 && lng===0)) return res.status(400).json({error:'সঠিক GPS স্থানাঙ্ক দিন অথবা দুটো ঘরই খালি রাখুন।'}); target.mapLat=lat; target.mapLng=lng; }
     }
     if (phoneChanged) target.phoneVerificationStatus = 'unverified';
     target.updatedAt = new Date().toISOString();
