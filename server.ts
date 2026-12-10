@@ -807,32 +807,35 @@ export function createApp() {
     if (!rate.allowed) return res.status(429).json({ error: 'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
     const db = getDb();
     const trackingToken = crypto.randomBytes(32).toString('base64url');
+    const trackingSalt = crypto.randomBytes(16).toString('hex');
     const user = db.users.find((u) => u.phoneNormalized === phoneRes.normalized);
-    if (user) {
-      const recent = db.passwordResetRequests.filter((item) => item.userId === user.id && Date.now() - new Date(item.createdAt).getTime() < 60 * 60 * 1000);
-      if (recent.length < 3) {
-        const trackingSalt = crypto.randomBytes(16).toString('hex');
-        const resetReq: PasswordResetRequest = {
-          id: `pwr-${crypto.randomUUID().slice(0, 8)}`,
-          userId: user.id,
-          phoneNormalized: user.phoneNormalized,
-          fullName: user.fullName,
-          reason: String(reason || 'পাসওয়ার্ড ভুলে গেছেন — সহায়তার অনুরোধ').slice(0, 300),
-          trackingTokenSalt: trackingSalt,
-          trackingTokenHash: hashToken(trackingSalt + trackingToken),
-          status: 'pending',
-          createdAt: new Date().toISOString(),
-        };
-        db.passwordResetRequests.unshift(resetReq);
-        if (Array.isArray(db.passwordResetGrants)) {
-          for (const grant of db.passwordResetGrants) {
-            if (grant.userId === user.id && !grant.usedAt && !grant.revokedAt) grant.revokedAt = new Date().toISOString();
-          }
+    const recent = user
+      ? db.passwordResetRequests.filter((item) => item.userId === user.id && Date.now() - new Date(item.createdAt).getTime() < 60 * 60 * 1000)
+      : [];
+    const mayCreateRealRequest = Boolean(user && recent.length < 3);
+    const resetReq: PasswordResetRequest = {
+      id: `pwr-${crypto.randomUUID().slice(0, 8)}`,
+      userId: mayCreateRealRequest && user ? user.id : '',
+      phoneNormalized: mayCreateRealRequest && user ? user.phoneNormalized : '',
+      fullName: mayCreateRealRequest && user ? user.fullName : '',
+      reason: mayCreateRealRequest ? String(reason || 'পাসওয়ার্ড ভুলে গেছেন — সহায়তার অনুরোধ').slice(0, 300) : '',
+      trackingTokenSalt: trackingSalt,
+      trackingTokenHash: hashToken(trackingSalt + trackingToken),
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+    db.passwordResetRequests.unshift(resetReq);
+    if (mayCreateRealRequest && user) {
+      if (Array.isArray(db.passwordResetGrants)) {
+        for (const grant of db.passwordResetGrants) {
+          if (grant.userId === user.id && !grant.usedAt && !grant.revokedAt) grant.revokedAt = new Date().toISOString();
         }
-        appendAuditLog({ actorId: 'system', actorName: 'System', actorRole: 'customer', action: 'PASSWORD_RECOVERY_REQUESTED', entity: 'password_recovery', entityId: resetReq.id, summary: 'A human-assisted password recovery request was submitted.' });
-        persistDb();
       }
+      appendAuditLog({ actorId: 'system', actorName: 'System', actorRole: 'customer', action: 'PASSWORD_RECOVERY_REQUESTED', entity: 'password_recovery', entityId: resetReq.id, summary: 'A human-assisted password recovery request was submitted.' });
     }
+    // Track every submission with the same public response; decoy rows for unknown/rate-limited accounts are hidden from the Admin inbox.
+    recordLoginFailure(phoneRes.normalized);
+    persistDb();
     res.json({
       ok: true,
       message: 'আপনার অনুরোধ গ্রহণ করা হলে যাচাইয়ের পর সহায়তা করা হবে। অ্যাকাউন্টের তথ্য প্রকাশ করা হবে না।',
@@ -2004,9 +2007,10 @@ export function createApp() {
 
   app.get('/api/admin/users', requireAdmin, (req: AuthedRequest, res) => {
     const db = getDb();
+    const realRecoveryRequests = db.passwordResetRequests.filter((item) => item.userId && db.users.some((user) => user.id === item.userId));
     const visibleRecoveryRequests = (req.authUser?.role === 'super_admin'
-      ? db.passwordResetRequests
-      : db.passwordResetRequests.filter((item) => !item.assignedReviewerId || item.assignedReviewerId === req.authUser?.userId))
+      ? realRecoveryRequests
+      : realRecoveryRequests.filter((item) => !item.assignedReviewerId || item.assignedReviewerId === req.authUser?.userId))
       .map((item) => item.status === 'approved' && item.grantExpiresAt && new Date(item.grantExpiresAt).getTime() <= Date.now()
         ? { ...item, status: 'expired' as const }
         : item);
