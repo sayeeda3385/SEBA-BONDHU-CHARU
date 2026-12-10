@@ -12,6 +12,7 @@ import type {
   ConversationMessage,
   NoticeItem,
   PasswordResetRequest,
+  PasswordResetGrant,
   ProviderProfile,
   ProviderCandidate,
   ProviderClaimRequest,
@@ -54,6 +55,7 @@ export interface DatabaseState {
   auditLogs: AuditLogEntry[];
   notices: NoticeItem[];
   passwordResetRequests: PasswordResetRequest[];
+  passwordResetGrants?: PasswordResetGrant[];
   recoveryCodes?: Array<{ id: string; userId: string; salt: string; codeHash: string; createdAt: string; usedAt?: string; revokedAt?: string }>;
   systemConfig: SystemConfig;
   creatorSetupClaimed?: boolean;
