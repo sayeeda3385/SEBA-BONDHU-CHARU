@@ -212,6 +212,7 @@ export interface ProviderClaimRequest {
   claimantName: string;
   claimantPhoneNormalized: string;
   targetProviderIds: string[];
+  targetProfiles?: Array<{ id: string; displayName: string; entityKind: 'worker' | 'shop' }>;
   status: ProviderClaimStatus;
   reason: string;
   assignedReviewerId?: string;
