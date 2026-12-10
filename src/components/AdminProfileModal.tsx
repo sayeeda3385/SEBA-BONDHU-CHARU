@@ -79,7 +79,7 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
     setEditingProvider(false);
     setSaveError('');
     setSaveNotice('');
-  }, [user]);
+  }, [user, provider]);
 
   async function saveUserProfile(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
