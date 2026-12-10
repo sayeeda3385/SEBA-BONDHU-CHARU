@@ -181,6 +181,11 @@ export const api = {
       method: 'POST', body: JSON.stringify(body),
     }),
 
+  resetPasswordWithGrant: (body: { phone: string; grantToken: string; newPassword: string }) =>
+    requestJson<{ ok: boolean; message: string }>('/api/auth/password-reset/by-grant', {
+      method: 'POST', body: JSON.stringify(body),
+    }),
+
   requestPasswordReset: (body: { phone: string; reason: string }) =>
     requestJson<{ ok: boolean; message: string; requestId?: string }>(
       '/api/auth/password-reset/request',
@@ -416,6 +421,23 @@ export const api = {
       items: UserAccount[];
       passwordResetRequests: PasswordResetRequest[];
     }>('/api/admin/users'),
+
+  adminReviewPasswordRecovery: (id: string, body: {
+    action: 'assign' | 'under_review' | 'need_more_evidence' | 'reject' | 'approve' | 'cancel';
+    assignedReviewerId?: string;
+    notes?: string;
+    verificationMethod?: 'in_person' | 'known_contact' | 'business_document' | 'video_call' | 'other';
+    verificationNotes?: string;
+  }) =>
+    requestJson<{
+      request: PasswordResetRequest;
+      grantToken?: string;
+      grantExpiresAt?: string;
+      handoffWarning?: string;
+    }>(`/api/admin/password-recovery/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
 
   adminUpdateUser: (userId: string, body: { fullName: string; phone: string; mobileNumbers?: string[]; email?: string }) =>
     requestJson<{ user: UserAccount }>(`/api/admin/users/${encodeURIComponent(userId)}/profile`, {
