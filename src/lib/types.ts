@@ -112,7 +112,26 @@ export interface UserAccount {
   accountStatus: AccountStatus;
   /** Optional account-level photo used when a provider profile has no separate image. */
   profileImageUrl?: string;
+  shopName?: string;
+  shopType?: string;
   locationId: string | null;
+  divisionId?: string | null;
+  districtId?: string | null;
+  upazilaId?: string | null;
+  policeStationId?: string | null;
+  policeStationName?: string;
+  municipalityId?: string | null;
+  cityCorporationId?: string | null;
+  unionOrAreaId?: string | null;
+  wardId?: string | null;
+  wardName?: string;
+  localAreaName?: string;
+  villageName?: string;
+  stationName?: string;
+  detailedAddress?: string;
+  mapLat?: number | null;
+  mapLng?: number | null;
+  startingWage?: number | null;
   savedProviderIds?: string[];
   mustChangePassword?: boolean;
   createdAt: string;
@@ -128,6 +147,7 @@ export interface ProviderProfile {
   profileImageUrl?: string;
   shopName?: string;
   shopType?: string;
+  ownerName?: string;
   phoneNormalized: string;
   altPhone?: string;
   additionalPhones?: string[];
