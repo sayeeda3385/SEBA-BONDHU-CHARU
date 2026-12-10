@@ -29,6 +29,8 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
   const [recoveryReason, setRecoveryReason] = useState('');
   const [recoveryMethod, setRecoveryMethod] = useState<'code' | 'admin' | 'grant'>('code');
   const [recoveryGrantToken, setRecoveryGrantToken] = useState('');
+  const [recoveryTrackingToken, setRecoveryTrackingToken] = useState('');
+  const [recoveryTrackingStatus, setRecoveryTrackingStatus] = useState<{ status: string; reviewNotes: string | null; createdAt: string; reviewedAt: string | null; grantExpiresAt: string | null; message: string } | null>(null);
   const [recoveryCode, setRecoveryCode] = useState('');
   const [recoveryNewPassword, setRecoveryNewPassword] = useState('');
   const [creatorStatus, setCreatorStatus] = useState<{
@@ -169,9 +171,25 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
     setLoading(true);
     try {
       const res = await api.requestPasswordReset({ phone, reason: recoveryReason });
-      setInfoMsg(res.message);
+      setInfoMsg(`${res.message} ${res.trackingInstructions}`);
+      setRecoveryTrackingToken(res.trackingToken);
+      setRecoveryTrackingStatus(null);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'রিকভারি অনুরোধ ব্যর্থ হয়েছে।');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleCheckRecoveryStatus() {
+    setError('');
+    setLoading(true);
+    try {
+      const result = await api.getPasswordRecoveryStatus(recoveryTrackingToken);
+      setRecoveryTrackingStatus(result);
+      setInfoMsg(result.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Recovery Status দেখা যায়নি।');
     } finally {
       setLoading(false);
     }
@@ -689,6 +707,23 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
                 <textarea id="rec-reason" rows={3} value={recoveryReason} onChange={(e) => setRecoveryReason(e.target.value)} placeholder="আপনার পরিচয় যাচাইয়ের জন্য সহায়ক সাধারণ তথ্য লিখুন" className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4]" />
                 <button type="submit" disabled={loading} className="w-full py-2.5 text-sm font-bold text-[#05241B] bg-[#7DE0C1] rounded-xl">Creator/Admin সহায়তার অনুরোধ পাঠান</button>
               </form>
+              {recoveryTrackingToken && (
+                <div className="rounded-xl border border-emerald-700/50 bg-[#081D16] p-3 space-y-2">
+                  <div className="text-xs font-bold text-emerald-200">আপনার Recovery Status Tracking Token</div>
+                  <code className="block break-all rounded bg-[#061812] p-2 text-[11px] text-white select-all">{recoveryTrackingToken}</code>
+                  <button type="button" onClick={() => { void navigator.clipboard?.writeText(recoveryTrackingToken); }} className="min-h-10 rounded-lg border border-[#39765D] px-3 py-2 text-xs text-[#C7DFD4]">Tracking Token কপি করুন</button>
+                  <button type="button" disabled={loading} onClick={() => void handleCheckRecoveryStatus()} className="min-h-10 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white">{loading ? 'লোড হচ্ছে…' : 'অনুরোধের অবস্থা দেখুন'}</button>
+                  {recoveryTrackingStatus && (
+                    <div className="rounded-lg bg-[#0D261D] p-2 text-xs text-[#C7DFD4] space-y-1">
+                      <div>অবস্থা: <strong>{recoveryTrackingStatus.status}</strong></div>
+                      <div>{recoveryTrackingStatus.message}</div>
+                      {recoveryTrackingStatus.reviewNotes && <div>Review Note: {recoveryTrackingStatus.reviewNotes}</div>}
+                      {recoveryTrackingStatus.grantExpiresAt && <div>Grant মেয়াদ: {new Date(recoveryTrackingStatus.grantExpiresAt).toLocaleString('bn-BD')}</div>}
+                    </div>
+                  )}
+                  <p className="text-[11px] text-amber-200">এই Token শুধু Status দেখায়; Password Reset করতে Admin-এর স্বাধীন যাচাইয়ের পর পাওয়া আলাদা Reset Grant লাগবে। Token নিরাপদে রাখুন।</p>
+                </div>
+              )}
             )}
           </div>
         )}
