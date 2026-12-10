@@ -1757,3 +1757,74 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 8. Production/Live Service, Production Database, DNS, Secrets বা PRINT CHARU-এর Repository/Database/Deployment-এ কোনো পরিবর্তন করা যাবে না; আলাদা স্পষ্ট অনুমোদন ছাড়া Production Publish নয়।
 
 **Source of Truth:** এই Section 33-এর Preview Service/Branch Target-সংক্রান্ত তথ্যই বর্তমান। উপরের পুরোনো service/branch-সংক্রান্ত dated notes-গুলো ঐতিহাসিক তথ্য; বর্তমান deployment target হিসেবে ব্যবহার করা যাবে না।
+
+
+### ৩২.২২ Central Registration Form Standard — Version 1.0 (১১ ডিসেম্বর ২০২৬)
+
+**উদ্দেশ্য ও বাধ্যতামূলক প্রয়োগ:** Customer, Provider, Worker/Person, Shop Owner, Creator এবং Admin-সহ সব Registration, Admin-created Account, Profile Edit ও সংশ্লিষ্ট Claim/Review Form একই Shared Registration Standard অনুসরণ করবে। Role অনুযায়ী প্রয়োজনীয় অতিরিক্ত Field আলাদা Schema/Section-এ থাকবে; একই Phone, Location, Photo, Validation, Security ও Submission Logic পুনরায় আলাদাভাবে তৈরি করা যাবে না। এই Specification যুক্ত হওয়া Feature Complete হওয়ার প্রমাণ নয়; বাস্তব Code, API, Database Persistence এবং Acceptance Test Evidence আবশ্যক।
+
+#### A. Shared Identity & Account Fields
+- Full Name; Primary Mobile Number; সর্বোচ্চ ৪টি Additional Mobile Number (সর্বমোট সর্বোচ্চ ৫টি); Profile Photo (optional); Account Role/Registration Type; Password ও Confirm Password (যেখানে Account তৈরি হবে); Terms Acceptance।
+- Mobile Input-এ 01XXXXXXXXX ও +8801XXXXXXXXX গ্রহণ করে একক canonical format-এ normalize করতে হবে। Primary ও অতিরিক্ত নম্বরের duplicate/invalid value server-side validation-এ আটকাতে হবে; একই unique mobile দিয়ে একাধিক account তৈরি করা যাবে না।
+- OTP/SMS OTP/Phone OTP/Email OTP বা OTP Provider/API সম্পূর্ণ নিষিদ্ধ। OTP ছাড়া নতুন/অযাচাইকৃত ফোনের status Unverified থাকবে; যাচাই ছাড়া Verified Badge বা Verified status দেওয়া যাবে না।
+- Password কখনো plaintext-এ রাখা যাবে না; Argon2id অথবা উপযুক্ত cost-এর bcrypt hash, login rate-limit, progressive delay/temporary lock, secure session/cookie, HttpOnly, CSRF protection (যেখানে প্রযোজ্য), refresh-token rotation ও logout/session revocation থাকতে হবে।
+- Password Recovery হবে Section 32.20-এর OTP-বিহীন নীতি অনুযায়ী। Phone change-এ current password re-authentication অথবা অনুমোদিত Admin approval ও audit log প্রয়োজন।
+- Admin-created account-এর initial credential নিরাপদভাবে প্রদান করতে হবে; প্রয়োজন হলে first login-এ password change বাধ্যতামূলক হবে।
+
+#### B. Shared Location Component
+- একক reusable component ও canonical hierarchy: Division → District → Upazila; Thana/Police Station আলাদা entity → Union / Municipality (Pourashava) / City Corporation → Ward → Village / Local Area / Mahalla → Detailed Address। কোনো Post Office field যোগ করা যাবে না।
+- Child options parent selection অনুযায়ী filter হবে। Parent পরিবর্তিত হলে সব dependent child selection reset হবে। ভুল/অসামঞ্জস্যপূর্ণ parent-child combination API-তে reject করতে হবে।
+- Bangla ও English name, alias, partial search, case-insensitive matching, typo-tolerant search, transliteration এবং Bangla/English digit normalization সমর্থন করতে হবে।
+- Manual location search GPS বা Google Maps ছাড়াই কাজ করবে। GPS enabled হলে user-এর প্রকৃত current coordinates কেবল অনুমতি ও সফল location capture-এর পর ব্যবহার হবে। GPS disabled হলে entered provider address geocode করার চেষ্টা হবে; user map pin বসাতে পারবেন।
+- Address change হলে stale saved coordinates নতুন ঠিকানাকে override করতে পারবে না। 0,0, default Dhaka/centroid/fallback coordinate বা অনুমাননির্ভর অবস্থান নিষিদ্ধ। নির্ভরযোগ্য coordinate না থাকলে Location Missing এবং null coordinate রাখতে হবে।
+- একই canonical location/coordinates Profile, Search, Nearby Results, Map, List, Booking ও AI context-এ ব্যবহার করতে হবে। User permission, geocode source, accuracy ও update time যথাযথভাবে সংরক্ষণ করতে হবে।
+
+#### C. Role-specific Fields (conditional schema)
+- **Customer:** নাম, সর্বোচ্চ ৫টি ফোন, optional photo, প্রয়োজনীয় ঠিকানা/location, যোগাযোগ/Terms; অপ্রয়োজনীয় Provider fields দেখানো যাবে না।
+- **Provider / Worker / Person:** নাম, সর্বোচ্চ ৫টি ফোন, photo, profession/category/subcategory, skills, experience, bio/description, price অথবা quotation policy, service availability, service area, maximum travel radius এবং প্রয়োজনে travel fee।
+- **Shop Owner / Shop:** shop name/type, owner/contact person, সর্বোচ্চ ৫টি contact phone, shop address/location, photos, services/categories, opening hours, appointment requirement, branches/staff information।
+- **Admin-created Worker/Shop:** সংশ্লিষ্ট role-এর প্রয়োজনীয় profile fields, initial account credential, creator/admin actor, source/type এবং Pending Claim/Review state; credential নিরাপদে দিতে হবে।
+- **Creator/Admin:** অনুমোদিত identity/contact fields ও সর্বোচ্চ ৫টি ফোন; privileged role বা permission কখনো public registration form থেকে self-select বা escalate করা যাবে না। Creator/Admin provisioning কেবল authorized control process-এ হবে।
+
+#### D. Service Mode & Validation
+- Worker/Provider/Shop এবং প্রযোজ্য service listing-এ Home Service / Shop Service / Both নির্বাচন বাধ্যতামূলক।
+- Home Service-এর জন্য service area, সংশ্লিষ্ট Upazila/Thana/Union context, maximum travel radius ও প্রযোজ্য travel fee/conditions আবশ্যক।
+- Shop Service-এর জন্য institution/shop address, location, opening hours এবং appointment requirement সংগ্রহ করতে হবে।
+- Both হলে উভয় সেটের তথ্য validate করতে হবে। একই নিয়ম Profile, Search, Map, Booking, Quotation ও Admin Category Builder-এ প্রযোজ্য হবে।
+- Field-level Bangla validation message, required/optional indication, server-side validation, duplicate submit prevention, safe error handling এবং failed submission-এ user-entered data যতটা সম্ভব অক্ষত রাখার ব্যবস্থা থাকতে হবে।
+
+#### E. Photo & Document Upload
+- Android Camera এবং File Manager/Gallery; desktop file picker—প্রাসঙ্গিক device-এ সমর্থন করতে হবে।
+- Profile/public listing photos এবং private identity documents/complaint attachments পৃথক storage/access policy-তে থাকবে। Private-by-default secure object storage, file extension allowlist, MIME/content verification, size limit, signed upload/download URL ও সম্ভব হলে malware scan বাধ্যতামূলক।
+- Database-এ file metadata/reference থাকবে; binary file relational DB-তে রাখা যাবে না। Upload success/failure স্পষ্টভাবে দেখাতে হবে। Reload/restart-এর পর authorized user-এর ছবি/ফাইল পাওয়া যায়—এটি বাস্তব test-এ যাচাই করতে হবে।
+
+#### F. Ownership, Review & Duplicate Profile Handling
+- Self-registration এবং Admin-created record-এর source, creator, account state ও verification state আলাদা করে রাখতে হবে।
+- নতুন Worker/Shop প্রয়োজনীয় review শেষ না হওয়া পর্যন্ত Pending Review/Unverified থাকবে; review ছাড়া Verified badge দেওয়া যাবে না।
+- Admin-created profile পরে সংশ্লিষ্ট ব্যক্তি/মালিক claim করলে stable Profile ID অক্ষত রেখে Owner Claim workflow ব্যবহার করতে হবে। শুধু phone match ownership proof নয়; independent verification ও authorized reviewer approval বাধ্যতামূলক।
+- Multiple match, duplicate profile, merge alias এবং conflict হলে স্বয়ংক্রিয় merge নয়; review/decision ও audit log প্রয়োজন।
+- Creator/Admin/Manager/Staff permission server-side enforce করতে হবে; কোনো সাধারণ user privilege escalation করতে পারবে না।
+
+#### G. UX, Accessibility & Performance
+- Bangla-first, mobile-first responsive form; Android phone, tablet ও desktop-এ ব্যবহারযোগ্য হতে হবে।
+- Conditional fields ছাড়া অপ্রাসঙ্গিক field লুকানো থাকবে; dependent dropdown-এর জন্য সম্পূর্ণ location dataset প্রতিবার download না করে প্রয়োজনীয় child options fetch করতে হবে।
+- Form দ্রুত load হবে; image upload progress, loading state, retry/error state, keyboard-friendly input ও accessible labels থাকবে।
+- Draft/recovery ব্যবহারকারীর তথ্য রক্ষায় সাহায্য করতে পারে; sensitive password/secret কখনো local draft বা logs-এ রাখা যাবে না।
+- Submission সফল বলে দেখানোর আগে server acknowledgement ও persisted record confirmation থাকতে হবে; সফল হলে stable Profile/User ID ও পরবর্তী ধাপ দেখাতে হবে।
+
+#### H. Required Acceptance Tests
+প্রতিটি Role/Form-এর জন্য আলাদাভাবে এবং shared component-এর জন্য integration test-এ অন্তত যাচাই করতে হবে:
+1. Required/optional fields, conditional fields, Bangla validation ও server-side validation।
+2. ১–৫টি phone, normalization, duplicate phone, invalid phone এবং OTP-এর অনুপস্থিতি।
+3. Password hash, login throttling, session security, logout ও recovery policy।
+4. সম্পূর্ণ location cascade, parent reset, Bangla/English/alias search, manual mode, GPS on/off, address correction, null/Location Missing, no 0,0/default/stale coordinate।
+5. Camera/file picker upload, MIME/size validation, private access denial, reload/restart persistence।
+6. Home/Shop/Both service mode ও corresponding required fields।
+7. Admin-created Worker/Shop, Pending Review, Owner Claim, independent verification, multi-match, unauthorized merge denial এবং audit log।
+8. Role/API authorization, IDOR/tenant isolation, duplicate submission, network failure/retry ও session persistence।
+9. Real Android device, tablet এবং desktop responsive/performance test।
+10. Existing Preview data integrity: Protected Category/Profile IDs অক্ষত, no unexpected delete/duplicate, no restore of 86 excluded legacy profiles।
+
+**Status Recording:** প্রতিটি test item-এর ফলাফল PASS / FAIL / PARTIAL / NOT TESTED, test date, environment, commit/deploy SHA এবং evidence path-সহ নথিভুক্ত করতে হবে। README-তে Standard যোগ হওয়া বা CI build pass-কে বাস্তব Registration Feature-এর acceptance PASS হিসেবে গণ্য করা যাবে না।
+
+**Change Control:** বাস্তবায়ন কেবল sayeeda3385/SEBA-BONDHU-CHARU-এর preview/verified-foundation branch ও নির্ধারিত Preview environment-এ। এই Specification যুক্ত করার কারণে কোনো database reset/seed/migration/data edit অনুমোদিত নয়। ২৭টি user-added Category, protected provider profiles ও অন্যান্য Preview data অক্ষত রাখতে হবে; ৮৬টি বাদ দেওয়া পুরোনো profile restore/import করা যাবে না। main, archival branches, Production এবং PRINT CHARU অপরিবর্তিত থাকবে।
