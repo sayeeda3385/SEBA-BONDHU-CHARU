@@ -14,6 +14,7 @@ import type {
   PasswordResetRequest,
   ProviderProfile,
   ProviderCandidate,
+  ProviderClaimRequest,
   Review,
   ServiceCategory,
   ServiceItem,
@@ -44,6 +45,7 @@ export interface DatabaseState {
   services: ServiceItem[];
   providers: ProviderProfile[];
   providerCandidates?: ProviderCandidate[];
+  providerClaimRequests?: ProviderClaimRequest[];
   bookings: Booking[];
   reviews: Review[];
   messages: ConversationMessage[];
