@@ -73,10 +73,6 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
         sessionId: res.sessionId,
       });
       onSuccess(res.user);
-      if (res.providerClaimRequest) {
-        setInfoMsg(`আপনার অ্যাকাউন্ট তৈরি হয়েছে। ${res.providerClaimRequest.matchedProfileCount}টি বিদ্যমান কমিউনিটি প্রোফাইলের সঙ্গে নম্বর মেলায় মালিকানা যাচাইয়ের অনুরোধ জমা হয়েছে। Admin স্বাধীনভাবে যাচাই না করা পর্যন্ত প্রোফাইলের মালিকানা পরিবর্তন হবে না।`);
-        return;
-      }
       onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'লগইন ব্যর্থ হয়েছে।');
@@ -125,6 +121,10 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
         sessionId: res.sessionId,
       });
       onSuccess(res.user);
+      if (res.providerClaimRequest) {
+        setInfoMsg(`আপনার অ্যাকাউন্ট তৈরি হয়েছে। ${res.providerClaimRequest.matchedProfileCount}টি বিদ্যমান কমিউনিটি প্রোফাইলের সঙ্গে নম্বর মেলায় মালিকানা যাচাইয়ের অনুরোধ জমা হয়েছে। Admin স্বাধীনভাবে যাচাই না করা পর্যন্ত প্রোফাইলের মালিকানা পরিবর্তন হবে না।`);
+        return;
+      }
       onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'নিবন্ধন ব্যর্থ হয়েছে।');
