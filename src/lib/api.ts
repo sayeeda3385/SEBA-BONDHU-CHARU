@@ -574,6 +574,7 @@ export const api = {
     phoneNumbers?: string[];
     initialPassword?: string;
     ownerName?: string;
+    shopType?: string;
     profileImageUrl?: string;
     categoryIds: string[];
     serviceMode: ServiceLocationType;
