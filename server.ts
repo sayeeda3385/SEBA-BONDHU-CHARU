@@ -875,6 +875,7 @@ export function createApp() {
       recordLoginFailure(tokenKey);
       return res.status(404).json({ error: 'অনুরোধ পাওয়া যায়নি অথবা Tracking Token সঠিক নয়।' });
     }
+    clearLoginFailures(tokenKey);
     const status = request.status === 'approved' && request.grantExpiresAt && new Date(request.grantExpiresAt).getTime() <= Date.now()
       ? 'expired'
       : request.status;
