@@ -1739,8 +1739,10 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 - **Auto Deploy:** Enabled (commit-triggered)
 - **Region / Plan:** Singapore / Free
 - **Latest verified application commit:** `42afb9da5fc7ec8b494ba994f8848a020a980727`
-- **Latest verified Render deploy:** `dep-dcd5t45a14qc73c9hq40` (Live)
-- **Latest Preview CI:** GitHub Actions run `48502202890` (TypeScript, unit tests and production build passed)
+- **Latest verified Render deploy:** `dep-dcd6hnjm8hqs73e1cvsg` (Live; latest README-only deploy)
+- **Latest application-code deploy:** `dep-dcd5t45a14qc73c9hq40` (Live; commit `42afb9da5fc7ec8b494ba994f8848a020a980727`)
+- **Latest Preview CI:** GitHub Actions run `48509197070` (README-only commit; TypeScript, unit tests and production build passed)
+- **Latest application-code CI:** GitHub Actions run `48502202890` (TypeScript, unit tests and production build passed)
 - **Database:** Neon PostgreSQL Preview, database `seba_bondhu_preview`; runtime log confirmed protected-data gate passed and state loaded at revision `1726`.
 
 ### বাধ্যতামূলক Development & Change-Control Rules
