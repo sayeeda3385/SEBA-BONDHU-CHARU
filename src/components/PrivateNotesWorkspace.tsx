@@ -6,6 +6,7 @@ type PrivateNote = { id: string; title: string; content: string; createdAt: stri
 
 export function PrivateNotesWorkspace() {
   const [items, setItems] = useState<PrivateNote[]>([]);
+  const [lockedCount, setLockedCount] = useState(0);
   const [selectedId, setSelectedId] = useState('');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
@@ -19,6 +20,7 @@ export function PrivateNotesWorkspace() {
     try {
       const result = await api.getPrivateNotes();
       setItems(result.items);
+      setLockedCount(result.lockedCount || 0);
       if (selectedId) {
         const selected = result.items.find((item) => item.id === selectedId);
         if (selected) { setTitle(selected.title); setContent(selected.content); }
@@ -115,6 +117,7 @@ export function PrivateNotesWorkspace() {
         <p className="text-xs text-emerald-100/75">শুধু আপনার Creator অ্যাকাউন্টের জন্য। অন্য Admin, Creator বা ব্যবহারকারী এই নোট পড়তে বা সম্পাদনা করতে পারবে না। নোটের বিষয়বস্তু সার্ভারে এনক্রিপ্ট করে রাখা হয়।</p>
       </div>
       <button type="button" disabled={busy} onClick={() => void appendPasswordRecoveryNote()} className="w-full rounded-xl border-2 border-emerald-400 bg-emerald-700 px-4 py-3 text-sm font-bold text-white shadow-lg disabled:opacity-50">🔐 Password Recovery তথ্য নতুন নোটে যোগ করুন</button>
+      {lockedCount > 0 && <p role="status" className="rounded-xl border border-amber-500/40 bg-amber-950/30 px-4 py-3 text-xs leading-5 text-amber-200">{lockedCount}টি পুরোনো নোটের এনক্রিপশন-কী মেলেনি। নোটগুলো ডেটাবেসে অক্ষত আছে, কিন্তু সঠিক পুরোনো কী ছাড়া খোলা যাবে না। যেসব নোট খোলা যাচ্ছে সেগুলো আলাদাভাবে দেখানো হচ্ছে।</p>}
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.5fr)] gap-4">
         <aside className="rounded-2xl border border-[#1E4A3A] bg-[#0D261D] p-4 space-y-3">
           <button type="button" onClick={newNote} className="w-full rounded-xl bg-emerald-600 px-3 py-2.5 text-sm font-bold text-white inline-flex justify-center items-center gap-2"><Plus className="h-4 w-4" /> নতুন নোট</button>
