@@ -2161,7 +2161,7 @@ export function createApp() {
   });
 
   app.put('/api/admin/users/:id/profile', requireAdmin, async (req: AuthedRequest, res) => {
-    const { fullName, phone, mobileNumbers, email } = req.body || {};
+    const { fullName, phone, mobileNumbers, email, profileImageUrl } = req.body || {};
     const db = getDb();
     const target = db.users.find((user) => user.id === req.params.id);
     if (!target) return res.status(404).json({ error: 'ব্যবহারকারী পাওয়া যায়নি।' });
@@ -2206,6 +2206,13 @@ export function createApp() {
     target.mobileNumbers = normalizedAdditionalPhones;
     if (cleanEmail) target.email = cleanEmail;
     else delete target.email;
+    if (profileImageUrl !== undefined) {
+      if (typeof profileImageUrl !== 'string' || (profileImageUrl !== '' && (!profileImageUrl.startsWith('data:image/') || profileImageUrl.length > 950_000))) {
+        return res.status(400).json({ error: 'প্রোফাইল ছবি সঠিক নয় বা ৯৫০ KB সীমা অতিক্রম করেছে।' });
+      }
+      if (profileImageUrl) target.profileImageUrl = profileImageUrl;
+      else delete target.profileImageUrl;
+    }
     if (phoneChanged) target.phoneVerificationStatus = 'unverified';
     target.updatedAt = new Date().toISOString();
     appendAuditLog({
