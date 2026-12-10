@@ -16,7 +16,7 @@ import {
   validateReviewSubmission,
 } from './domain';
 import { SEED_LOCATIONS } from '../server/seedData';
-import { createInitialDbForEnv } from '../server/store';
+import { createInitialDbForEnv, normalizeLegacyPhoneNumbers } from '../server/store';
 
 test('normalizeBdPhone normalizes 01XXXXXXXXX, +8801XXXXXXXXX, and Bengali numerals without OTP', () => {
   const local = normalizeBdPhone('01711000001');
@@ -33,6 +33,36 @@ test('normalizeBdPhone normalizes 01XXXXXXXXX, +8801XXXXXXXXX, and Bengali numer
 
   const invalid = normalizeBdPhone('01234567890');
   assert.equal(invalid.valid, false);
+});
+
+test('normalizeLegacyPhoneNumbers preserves legacy alternates while excluding the primary number', () => {
+  assert.deepEqual(
+    normalizeLegacyPhoneNumbers('+8801711000001', undefined, ['01711000001', '01811000002', '+8801911000003']),
+    ['+8801811000002', '+8801911000003']
+  );
+});
+
+test('normalizeLegacyPhoneNumbers respects an explicitly saved modern empty list', () => {
+  assert.deepEqual(
+    normalizeLegacyPhoneNumbers('+8801711000001', [], ['01711000001', '01811000002']),
+    []
+  );
+});
+
+test('normalizeLegacyPhoneNumbers normalizes, deduplicates, validates, and caps alternate contacts at four', () => {
+  assert.deepEqual(
+    normalizeLegacyPhoneNumbers('+8801711000001', undefined, [
+      '০১৭১১০০০০০১',
+      '01811000002',
+      '01811000002',
+      'invalid',
+      '01911000003',
+      '01311000004',
+      '01411000005',
+      '01511000006',
+    ]),
+    ['+8801811000002', '+8801911000003', '+8801311000004', '+8801411000005']
+  );
 });
 
 test('searchLocations separates Police Station (Thana) and Upazila and supports Union search in Bangla & English', () => {
