@@ -446,9 +446,11 @@ export function createApp() {
         unionOrAreaId: userRecord.unionOrAreaId || (['union', 'municipality', 'ward', 'city_corporation'].includes(loc.type) ? loc.id : null),
         addressBn: [userRecord.villageName, userRecord.localAreaName, userRecord.wardName, userRecord.stationName, userRecord.policeStationName, userRecord.detailedAddress, loc.nameBn].filter(Boolean).join(', '),
         addressEn: loc.nameEn,
-        lat: parsedMapLat !== null ? parsedMapLat : Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0) ? loc.lat : Number.NaN,
-        lng: parsedMapLng !== null ? parsedMapLng : Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0) ? loc.lng : Number.NaN,
-        coordinateAccuracy: parsedMapLat !== null ? (mapLocationPrecision === 'exact' ? 'gps' : 'area') : Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0) ? 'area' : 'unknown',
+        // Never substitute an administrative-area centroid for a missing GPS/geocoded point.
+        // Without a reliable selected point, keep coordinates missing so nearby search cannot misplace the profile.
+        lat: parsedMapLat !== null ? parsedMapLat : Number.NaN,
+        lng: parsedMapLng !== null ? parsedMapLng : Number.NaN,
+        coordinateAccuracy: parsedMapLat !== null ? (mapLocationPrecision === 'exact' ? 'gps' : 'area') : 'unknown',
         mapLocationPrecision: parsedMapLat !== null ? (mapLocationPrecision === 'exact' ? 'exact' : 'area') : undefined,
         serviceAreaIds: [loc.id],
         maxTravelRadiusKm: serviceMode === 'shop' ? 0 : Math.max(0, Math.min(200, Number(maxTravelRadiusKm) || 10)),
@@ -457,7 +459,7 @@ export function createApp() {
         baseRate: parsedStartingWage ?? 0,
         quotationPolicy: 'কাজের ধরন অনুযায়ী কোটেশন',
         openingHours: typeof openingHours === 'string' && openingHours.trim() ? openingHours.trim().slice(0, 200) : 'সময় আলোচনা সাপেক্ষে',
-        branches: requestedRole === 'shop_owner' ? [{ id: `br-${crypto.randomUUID().slice(0, 8)}`, name: String(shopName).trim().slice(0, 120), address: [userRecord.detailedAddress, loc.nameBn].filter(Boolean).join(', '), locationId: loc.id, openingHours: typeof openingHours === 'string' ? openingHours.trim().slice(0, 200) : '', lat: parsedMapLat ?? (Number.isFinite(loc.lat) && loc.lat !== 0 ? loc.lat : Number.NaN), lng: parsedMapLng ?? (Number.isFinite(loc.lng) && loc.lng !== 0 ? loc.lng : Number.NaN) }] : undefined,
+        branches: requestedRole === 'shop_owner' ? [{ id: `br-${crypto.randomUUID().slice(0, 8)}`, name: String(shopName).trim().slice(0, 120), address: [userRecord.detailedAddress, loc.nameBn].filter(Boolean).join(', '), locationId: loc.id, openingHours: typeof openingHours === 'string' ? openingHours.trim().slice(0, 200) : '', lat: parsedMapLat ?? Number.NaN, lng: parsedMapLng ?? Number.NaN }] : undefined,
         staffNames: [],
         appointmentRequired: false,
         availableNow: true,
