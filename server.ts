@@ -1281,6 +1281,8 @@ export function createApp() {
     const {
       entityKind,
       displayName,
+      ownerName,
+      shopType,
       phone,
       additionalPhones,
       categoryIds,
@@ -1289,9 +1291,11 @@ export function createApp() {
       addressBn,
       baseRate,
       travelFeeBase,
+      maxTravelRadiusKm,
       openingHours,
       bioBn,
       skills,
+      experienceYears,
       lat,
       lng,
       profileImageUrl,
@@ -1357,6 +1361,8 @@ export function createApp() {
       displayName: displayName.trim().slice(0, 120),
       profileImageUrl: typeof profileImageUrl === 'string' && profileImageUrl.startsWith('data:image/') ? profileImageUrl.slice(0, 1_200_000) : undefined,
       shopName: kind === 'shop' ? displayName.trim().slice(0, 120) : undefined,
+      shopType: kind === 'shop' && typeof shopType === 'string' ? shopType.trim().slice(0, 120) : undefined,
+      ownerName: kind === 'shop' && typeof ownerName === 'string' ? ownerName.trim().slice(0, 120) : undefined,
       phoneNormalized: phoneRes.normalized,
       additionalPhones: normalizedAdditionalPhones,
       bioBn:
@@ -1367,7 +1373,7 @@ export function createApp() {
       categoryIds:
         Array.isArray(categoryIds) && categoryIds.length > 0 ? categoryIds : ['cat-other'],
       skills: parsedSkills,
-      experienceYears: 2,
+      experienceYears: Number.isFinite(Number(experienceYears)) ? Math.max(0, Math.min(60, Number(experienceYears))) : 0,
       serviceMode: normalizedMode,
       divisionId: loc?.divisionId || '',
       districtId: loc?.districtId || '',
@@ -1384,7 +1390,7 @@ export function createApp() {
       lng: hasGps ? Number(lng) : loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0) ? loc.lng : Number.NaN,
       coordinateAccuracy: hasGps ? 'gps' : loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0) ? 'area' : 'unknown',
       serviceAreaIds: loc ? [loc.id] : [],
-      maxTravelRadiusKm: normalizedMode === 'shop' ? 0 : 12,
+      maxTravelRadiusKm: normalizedMode === 'shop' ? 0 : Math.max(0, Math.min(200, Number(maxTravelRadiusKm) || 0)),
       travelFeeBase: normalizedMode === 'shop' ? 0 : Math.max(0, Number(travelFeeBase) || 100),
       travelFeePolicy: normalizedMode === 'shop' ? 'দোকানে গিয়ে সেবা' : 'এলাকা অনুযায়ী যাতায়াত খরচ',
       baseRate: Math.max(0, Number(baseRate) || 350),
@@ -1454,6 +1460,8 @@ export function createApp() {
     const {
       entityKind,
       displayName,
+      ownerName,
+      shopType,
       phone,
       bioBn,
       bioEn,
@@ -1483,6 +1491,8 @@ export function createApp() {
       provider.displayName = displayName.trim().slice(0, 120);
       if (provider.entityKind === 'shop') provider.shopName = provider.displayName;
     }
+    if (typeof ownerName === 'string' && provider.entityKind === 'shop') provider.ownerName = ownerName.trim().slice(0, 120);
+    if (typeof shopType === 'string' && provider.entityKind === 'shop') provider.shopType = shopType.trim().slice(0, 120);
     if (typeof phone === 'string' && phone.trim()) {
       const phoneRes = normalizeBdPhone(phone);
       if (!phoneRes.valid || !phoneRes.normalized) {

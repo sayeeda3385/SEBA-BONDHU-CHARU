@@ -324,6 +324,8 @@ export const api = {
   createCommunityProvider: (body: {
     entityKind: 'worker' | 'shop';
     displayName: string;
+    ownerName?: string;
+    shopType?: string;
     phone: string;
     additionalPhones?: string[];
     categoryIds: string[];
@@ -334,9 +336,11 @@ export const api = {
     lng?: number;
     baseRate: number;
     travelFeeBase: number;
+    maxTravelRadiusKm?: number;
     openingHours: string;
     bioBn?: string;
     skills?: string[];
+    experienceYears?: number;
     profileImageUrl?: string;
   }) =>
     requestJson<{ provider: ProviderProfile }>('/api/providers/community', {
@@ -694,4 +698,3 @@ export const api = {
       method: 'DELETE',
     }),
 };
-

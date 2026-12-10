@@ -62,6 +62,8 @@ export function UserPanel({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [entityKind, setEntityKind] = useState<'worker' | 'shop'>('shop');
   const [displayName, setDisplayName] = useState('');
+  const [ownerName, setOwnerName] = useState('');
+  const [shopType, setShopType] = useState('');
   const [phone, setPhone] = useState('');
   const [providerAdditionalPhones, setProviderAdditionalPhones] = useState<string[]>(['', '', '', '']);
   const [selectedCatIds, setSelectedCatIds] = useState<string[]>([categories[0]?.id || 'cat-electric']);
@@ -74,6 +76,8 @@ export function UserPanel({
   const [stationName, setStationName] = useState('');
   const [baseRate, setBaseRate] = useState('400');
   const [travelFeeBase, setTravelFeeBase] = useState('100');
+  const [maxTravelRadiusKm, setMaxTravelRadiusKm] = useState('12');
+  const [experienceYears, setExperienceYears] = useState('0');
   const [openingHours, setOpeningHours] = useState('সকাল ৯:০০ – রাত ৯:০০');
   const [skillsText, setSkillsText] = useState('');
   const [bioBn, setBioBn] = useState('');
@@ -128,6 +132,8 @@ export function UserPanel({
     setEditingId(null);
     setEntityKind('shop');
     setDisplayName('');
+    setOwnerName('');
+    setShopType('');
     setPhone('');
     setProviderAdditionalPhones(['', '', '', '']);
     setSelectedCatIds([categories[0]?.id || 'cat-electric']);
@@ -140,6 +146,8 @@ export function UserPanel({
     setStationName('');
     setBaseRate('400');
     setTravelFeeBase('100');
+    setMaxTravelRadiusKm('12');
+    setExperienceYears('0');
     setOpeningHours('সকাল ৯:০০ – রাত ৯:০০');
     setSkillsText('');
     setBioBn('');
@@ -172,6 +180,8 @@ export function UserPanel({
     setEditingId(item.id);
     setEntityKind(item.entityKind);
     setDisplayName(item.displayName);
+    setOwnerName(item.ownerName || '');
+    setShopType(item.shopType || '');
     setPhone(item.phoneNormalized);
     setProviderAdditionalPhones([...(item.additionalPhones || []), '', '', '', ''].slice(0, 4));
     setSelectedCatIds(item.categoryIds.length > 0 ? item.categoryIds : [categories[0]?.id || 'cat-other']);
@@ -180,6 +190,8 @@ export function UserPanel({
     setStationName('');
     setBaseRate(String(item.baseRate));
     setTravelFeeBase(String(item.travelFeeBase));
+    setMaxTravelRadiusKm(String(item.maxTravelRadiusKm || 0));
+    setExperienceYears(String(item.experienceYears || 0));
     setOpeningHours(item.openingHours);
     setSkillsText(item.skills.join(', '));
     setBioBn(item.bioBn);
@@ -214,6 +226,8 @@ export function UserPanel({
         await api.updateProvider(editingId, {
           entityKind,
           displayName,
+          ownerName: entityKind === 'shop' ? ownerName.trim() : undefined,
+          shopType: entityKind === 'shop' ? shopType.trim() : undefined,
           phone,
           additionalPhones: providerAdditionalPhones.map((value) => value.trim()).filter(Boolean),
           categoryIds: selectedCatIds,
@@ -223,8 +237,10 @@ export function UserPanel({
           ...(providerCoords ? {lat:providerCoords.lat,lng:providerCoords.lng} : {}),
           baseRate: Number(baseRate) || 0,
           travelFeeBase: serviceMode === 'shop' ? 0 : Number(travelFeeBase) || 0,
+          maxTravelRadiusKm: serviceMode === 'shop' ? 0 : Number(maxTravelRadiusKm) || 0,
           openingHours,
           skills: skillsArr,
+          experienceYears: Number(experienceYears) || 0,
           bioBn,
           profileImageUrl: providerProfileImageUrl,
         });
@@ -233,6 +249,8 @@ export function UserPanel({
         await api.createCommunityProvider({
           entityKind,
           displayName,
+          ownerName: entityKind === 'shop' ? ownerName.trim() : undefined,
+          shopType: entityKind === 'shop' ? shopType.trim() : undefined,
           phone,
           additionalPhones: providerAdditionalPhones.map((value) => value.trim()).filter(Boolean),
           categoryIds: selectedCatIds,
@@ -242,8 +260,10 @@ export function UserPanel({
           ...(providerCoords ? {lat:providerCoords.lat,lng:providerCoords.lng} : {}),
           baseRate: Number(baseRate) || 350,
           travelFeeBase: serviceMode === 'shop' ? 0 : Number(travelFeeBase) || 100,
+          maxTravelRadiusKm: serviceMode === 'shop' ? 0 : Number(maxTravelRadiusKm) || 12,
           openingHours,
           skills: skillsArr,
+          experienceYears: Number(experienceYears) || 0,
           bioBn,
           profileImageUrl: providerProfileImageUrl,
         });
@@ -563,6 +583,19 @@ export function UserPanel({
               />
             </div>
 
+            {entityKind === 'shop' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label htmlFor="comm-owner" className="block text-xs font-semibold text-[#C7DFD4] mb-1">দোকানের মালিকের নাম *</label>
+                  <input id="comm-owner" required minLength={2} value={ownerName} onChange={(e) => setOwnerName(e.target.value)} placeholder="মালিকের পূর্ণ নাম" className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]" />
+                </div>
+                <div>
+                  <label htmlFor="comm-shop-type" className="block text-xs font-semibold text-[#C7DFD4] mb-1">প্রতিষ্ঠান / দোকানের ধরন</label>
+                  <input id="comm-shop-type" value={shopType} onChange={(e) => setShopType(e.target.value)} placeholder="যেমন: ইলেকট্রিক সার্ভিস" className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]" />
+                </div>
+              </div>
+            )}
+
             <ProfileImagePicker value={providerProfileImageUrl} onChange={setProviderProfileImageUrl} label="প্রতিষ্ঠান / কর্মীর ছবি" />
 
             <div>
@@ -710,7 +743,11 @@ export function UserPanel({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label htmlFor="comm-experience" className="block text-xs font-semibold text-[#C7DFD4] mb-1">অভিজ্ঞতা (বছর)</label>
+                <input id="comm-experience" type="number" min="0" max="60" value={experienceYears} onChange={(e) => setExperienceYears(e.target.value)} className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] font-mono-tabular" />
+              </div>
               <div>
                 <label htmlFor="comm-rate" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
                   শুরুর মজুরি (৳)
@@ -734,6 +771,14 @@ export function UserPanel({
                   onChange={(e) => setOpeningHours(e.target.value)}
                   className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]"
                 />
+              </div>
+              <div>
+                <label htmlFor="comm-radius" className="block text-xs font-semibold text-[#C7DFD4] mb-1">সেবা দূরত্ব (কিমি)</label>
+                <input id="comm-radius" type="number" min="0" max="200" value={maxTravelRadiusKm} onChange={(e) => setMaxTravelRadiusKm(e.target.value)} disabled={serviceMode === 'shop'} className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] font-mono-tabular disabled:opacity-50" />
+              </div>
+              <div>
+                <label htmlFor="comm-travel" className="block text-xs font-semibold text-[#C7DFD4] mb-1">যাতায়াত ফি (৳)</label>
+                <input id="comm-travel" type="number" min="0" value={travelFeeBase} onChange={(e) => setTravelFeeBase(e.target.value)} disabled={serviceMode === 'shop'} className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] font-mono-tabular disabled:opacity-50" />
               </div>
             </div>
 
