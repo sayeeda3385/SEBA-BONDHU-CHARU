@@ -1,5 +1,6 @@
 import { BadgeCheck, MapPin, Phone, Save, Store, UserRound, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { ProfileImagePicker } from './ProfileImagePicker';
 import { api } from '../lib/api';
 import type { ProviderProfile, UserAccount, ServiceCategory } from '../lib/types';
 
@@ -20,6 +21,7 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
   const [editPhone, setEditPhone] = useState(user?.phoneNormalized || '');
   const [editMobileNumbers, setEditMobileNumbers] = useState<string[]>([...(user?.mobileNumbers || []), '', '', '', ''].slice(0, 4));
   const [editEmail, setEditEmail] = useState(user?.email || '');
+  const [editProfileImageUrl, setEditProfileImageUrl] = useState(user?.profileImageUrl || '');
   const [savingUser, setSavingUser] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [saveNotice, setSaveNotice] = useState('');
@@ -29,6 +31,7 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
     setEditPhone(user?.phoneNormalized || '');
     setEditMobileNumbers([...(user?.mobileNumbers || []), '', '', '', ''].slice(0, 4));
     setEditEmail(user?.email || '');
+    setEditProfileImageUrl(user?.profileImageUrl || '');
     setEditingUser(false);
     setSaveError('');
     setSaveNotice('');
@@ -46,6 +49,7 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
         phone: editPhone.trim(),
         mobileNumbers: editMobileNumbers.map((value) => value.trim()).filter(Boolean),
         email: editEmail.trim() || undefined,
+        profileImageUrl: editProfileImageUrl,
       });
       onUserUpdated(result.user);
       setEditingUser(false);
@@ -93,6 +97,7 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
               </div>
               {editingUser && (
                 <form onSubmit={saveUserProfile} className="grid gap-3 border-t border-[#235643] pt-3">
+                  <ProfileImagePicker value={editProfileImageUrl} onChange={setEditProfileImageUrl} label="ব্যবহারকারীর প্রোফাইল ছবি" />
                   <label className="grid gap-1 text-xs text-[#BBD6CB]">পূর্ণ নাম
                     <input required minLength={2} value={editName} onChange={(event) => setEditName(event.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
                   </label>
