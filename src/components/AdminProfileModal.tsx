@@ -23,6 +23,27 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
   const [editEmail, setEditEmail] = useState(user?.email || '');
   const [editProfileImageUrl, setEditProfileImageUrl] = useState(user?.profileImageUrl || '');
   const [savingUser, setSavingUser] = useState(false);
+  const [editingProvider, setEditingProvider] = useState(false);
+  const [providerName, setProviderName] = useState(provider?.displayName || '');
+  const [providerOwner, setProviderOwner] = useState(provider?.ownerName || '');
+  const [providerShopType, setProviderShopType] = useState(provider?.shopType || '');
+  const [providerPhone, setProviderPhone] = useState(provider?.phoneNormalized || '');
+  const [providerPhones, setProviderPhones] = useState<string[]>([...(provider?.additionalPhones || []), '', '', '', ''].slice(0,4));
+  const [providerImage, setProviderImage] = useState(provider?.profileImageUrl || '');
+  const [providerAddress, setProviderAddress] = useState(provider?.addressBn || '');
+  const [providerBio, setProviderBio] = useState(provider?.bioBn || '');
+  const [providerSkills, setProviderSkills] = useState((provider?.skills || []).join(', '));
+  const [providerCategories, setProviderCategories] = useState<string[]>(provider?.categoryIds || []);
+  const [providerMode, setProviderMode] = useState<ProviderProfile['serviceMode']>(provider?.serviceMode || 'both');
+  const [providerExperience, setProviderExperience] = useState(String(provider?.experienceYears || 0));
+  const [providerRate, setProviderRate] = useState(String(provider?.baseRate || 0));
+  const [providerTravelFee, setProviderTravelFee] = useState(String(provider?.travelFeeBase || 0));
+  const [providerRadius, setProviderRadius] = useState(String(provider?.maxTravelRadiusKm || 0));
+  const [providerHours, setProviderHours] = useState(provider?.openingHours || '');
+  const [providerLat, setProviderLat] = useState(String(provider?.lat ?? ''));
+  const [providerLng, setProviderLng] = useState(String(provider?.lng ?? ''));
+  const [providerAvailable, setProviderAvailable] = useState(Boolean(provider?.availableNow));
+  const [savingProvider, setSavingProvider] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [saveNotice, setSaveNotice] = useState('');
 
@@ -33,6 +54,26 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
     setEditEmail(user?.email || '');
     setEditProfileImageUrl(user?.profileImageUrl || '');
     setEditingUser(false);
+    setProviderName(provider?.displayName || '');
+    setProviderOwner(provider?.ownerName || '');
+    setProviderShopType(provider?.shopType || '');
+    setProviderPhone(provider?.phoneNormalized || '');
+    setProviderPhones([...(provider?.additionalPhones || []), '', '', '', ''].slice(0,4));
+    setProviderImage(provider?.profileImageUrl || '');
+    setProviderAddress(provider?.addressBn || '');
+    setProviderBio(provider?.bioBn || '');
+    setProviderSkills((provider?.skills || []).join(', '));
+    setProviderCategories(provider?.categoryIds || []);
+    setProviderMode(provider?.serviceMode || 'both');
+    setProviderExperience(String(provider?.experienceYears || 0));
+    setProviderRate(String(provider?.baseRate || 0));
+    setProviderTravelFee(String(provider?.travelFeeBase || 0));
+    setProviderRadius(String(provider?.maxTravelRadiusKm || 0));
+    setProviderHours(provider?.openingHours || '');
+    setProviderLat(String(provider?.lat ?? ''));
+    setProviderLng(String(provider?.lng ?? ''));
+    setProviderAvailable(Boolean(provider?.availableNow));
+    setEditingProvider(false);
     setSaveError('');
     setSaveNotice('');
   }, [user]);
@@ -59,6 +100,31 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
     } finally {
       setSavingUser(false);
     }
+  }
+
+  async function saveProviderProfile(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!provider) return;
+    setSavingProvider(true); setSaveError(''); setSaveNotice('');
+    try {
+      const lat = providerLat.trim() ? Number(providerLat) : undefined;
+      const lng = providerLng.trim() ? Number(providerLng) : undefined;
+      if ((lat === undefined) !== (lng === undefined) || (lat !== undefined && (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || (lng as number) < -180 || (lng as number) > 180 || (lat === 0 && lng === 0)))) throw new Error('সঠিক Latitude ও Longitude দিন; অনিশ্চিত হলে দুটি ঘরই খালি রাখুন।');
+      await api.adminUpdateProvider(provider.id, {
+        entityKind: provider.entityKind, displayName: providerName.trim(), ownerName: providerOwner.trim(),
+        shopType: providerShopType.trim(), phone: providerPhone.trim(),
+        additionalPhones: providerPhones.map((value) => value.trim()).filter(Boolean),
+        profileImageUrl: providerImage, addressBn: providerAddress.trim(), bioBn: providerBio,
+        skills: providerSkills.split(',').map((value) => value.trim()).filter(Boolean),
+        categoryIds: providerCategories, serviceMode: providerMode,
+        experienceYears: Number(providerExperience) || 0, baseRate: Number(providerRate) || 0,
+        travelFeeBase: Number(providerTravelFee) || 0, maxTravelRadiusKm: Number(providerRadius) || 0,
+        openingHours: providerHours, availableNow: providerAvailable,
+        ...(lat !== undefined && lng !== undefined ? { lat, lng } : {}),
+      });
+      setEditingProvider(false); setSaveNotice('সেবা প্রদানকারীর সম্পূর্ণ সম্পাদনযোগ্য তথ্য সংরক্ষণের অনুরোধ সফল হয়েছে।');
+    } catch (error) { setSaveError(error instanceof Error ? error.message : 'সেবা প্রোফাইল সংরক্ষণ করা যায়নি।'); }
+    finally { setSavingProvider(false); }
   }
 
   if (!user && !provider) return null;
@@ -153,6 +219,26 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
                 <div className="sm:col-span-2"><p className="text-[11px] text-[#8BB3A3]">Provider ID</p><p className="break-all font-mono text-xs">{provider.id}</p></div>
                 <div className="sm:col-span-2"><p className="text-[11px] text-[#8BB3A3]">User ID</p><p className="break-all font-mono text-xs">{provider.userId}</p></div>
               </div>
+              {editingProvider && (
+                <form onSubmit={saveProviderProfile} className="grid gap-3 border-t border-[#235643] pt-3">
+                  <ProfileImagePicker value={providerImage} onChange={setProviderImage} label="প্রতিষ্ঠান / কর্মীর ছবি" />
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">নাম<input required minLength={2} value={providerName} onChange={e=>setProviderName(e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label>
+                  {provider.entityKind === 'shop' && <><label className="grid gap-1 text-xs text-[#BBD6CB]">দোকানের মালিকের নাম<input value={providerOwner} onChange={e=>setProviderOwner(e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label><label className="grid gap-1 text-xs text-[#BBD6CB]">প্রতিষ্ঠানের ধরন<input value={providerShopType} onChange={e=>setProviderShopType(e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label></>}
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">প্রধান মোবাইল<input required type="tel" value={providerPhone} onChange={e=>setProviderPhone(e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label>
+                  <div className="grid gap-2 sm:grid-cols-2"><p className="sm:col-span-2 text-xs text-[#BBD6CB]">অতিরিক্ত নম্বর (সর্বোচ্চ ৪টি)</p>{providerPhones.map((v,i)=><input key={i} type="tel" value={v} onChange={e=>setProviderPhones(old=>old.map((x,j)=>i===j?e.target.value:x))} placeholder={`বিকল্প নম্বর ${i+1}`} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />)}</div>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">ঠিকানা<input value={providerAddress} onChange={e=>setProviderAddress(e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label>
+                  <div className="grid gap-2 sm:grid-cols-2"><label className="grid gap-1 text-xs text-[#BBD6CB]">Latitude<input type="number" step="any" value={providerLat} onChange={e=>setProviderLat(e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label><label className="grid gap-1 text-xs text-[#BBD6CB]">Longitude<input type="number" step="any" value={providerLng} onChange={e=>setProviderLng(e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label></div>
+                  <fieldset className="grid gap-2"><legend className="text-xs text-[#BBD6CB]">সেবার ক্যাটাগরি</legend><div className="grid grid-cols-2 gap-2">{categories.filter(x=>x.status==='active').map(cat=><label key={cat.id} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={providerCategories.includes(cat.id)} onChange={e=>setProviderCategories(old=>e.target.checked?[...old,cat.id]:old.filter(id=>id!==cat.id))} />{cat.nameBn}</label>)}</div></fieldset>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">সেবা প্রদানের স্থান<select value={providerMode} onChange={e=>setProviderMode(e.target.value as ProviderProfile['serviceMode'])} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white"><option value="home">হোম সার্ভিস</option><option value="shop">দোকানে সেবা</option><option value="both">উভয়ই</option></select></label>
+                  <div className="grid grid-cols-2 gap-2">{[['অভিজ্ঞতা (বছর)',providerExperience,setProviderExperience],['শুরুর মজুরি (৳)',providerRate,setProviderRate],['যাতায়াত ফি (৳)',providerTravelFee,setProviderTravelFee],['সেবা দূরত্ব (কিমি)',providerRadius,setProviderRadius]].map(([label,value,setter])=><label key={String(label)} className="grid gap-1 text-xs text-[#BBD6CB]">{String(label)}<input type="number" min="0" value={String(value)} onChange={e=>(setter as (v:string)=>void)(e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label>)}</div>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">কাজের সময়<input value={providerHours} onChange={e=>setProviderHours(e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">দক্ষতা<textarea rows={2} value={providerSkills} onChange={e=>setProviderSkills(e.target.value)} className="rounded-lg border border-[#235643] bg-[#102C21] px-3 py-2 text-sm text-white" /></label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">পরিচিতি<textarea rows={3} value={providerBio} onChange={e=>setProviderBio(e.target.value)} className="rounded-lg border border-[#235643] bg-[#102C21] px-3 py-2 text-sm text-white" /></label>
+                  <label className="flex items-center gap-2 text-xs text-[#BBD6CB]"><input type="checkbox" checked={providerAvailable} onChange={e=>setProviderAvailable(e.target.checked)} />এখন সেবা উপলব্ধ</label>
+                  <div className="flex flex-wrap gap-2"><button disabled={savingProvider} className="min-h-10 rounded-lg bg-[#7DE0C1] px-4 text-xs font-bold text-[#05241B]">{savingProvider?'সংরক্ষণ হচ্ছে…':'সব পরিবর্তন সংরক্ষণ'}</button><button type="button" onClick={()=>setEditingProvider(false)} className="min-h-10 rounded-lg border border-[#426C5A] px-4 text-xs text-[#D6EAE1]">বাতিল</button></div>
+                </form>
+              )}
+              {!editingProvider && <button type="button" onClick={()=>{setEditingProvider(true);setSaveError('');setSaveNotice('');}} className="min-h-10 rounded-lg border border-emerald-600/50 bg-[#164B37] px-4 text-xs font-bold text-[#B8F3DC]">প্রতিষ্ঠান / কর্মীর সকল তথ্য সম্পাদনা</button>}
               {provider.branches && provider.branches.length > 0 && (
                 <div className="border-t border-[#235643] pt-3"><h4 className="mb-2 text-xs font-bold">শাখাসমূহ</h4>{provider.branches.map((branch) => <div key={branch.id} className="mb-2 rounded-lg bg-[#102C21] p-2 text-xs"><p className="font-semibold">{branch.name}</p><p className="text-[#BBD6CB]">{branch.address}</p><p className="text-[#8BB3A3]">{branch.openingHours}</p></div>)}</div>
               )}
