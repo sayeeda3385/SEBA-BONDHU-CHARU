@@ -19,7 +19,6 @@ import type {
   ServiceLocationType,
   UserAccount,
 } from '../lib/types';
-import { LocationSearchInput } from './LocationSearchInput';
 import { RegistrationLocationSelector, type RegistrationAddressParts } from './RegistrationLocationSelector';
 import { PhonebookContactButton } from './PhonebookContactButton';
 import { ProviderWorkspace } from './ProviderWorkspace';
@@ -69,8 +68,6 @@ export function UserPanel({
   const [selectedCatIds, setSelectedCatIds] = useState<string[]>([categories[0]?.id || 'cat-electric']);
   const [serviceMode, setServiceMode] = useState<ServiceLocationType>('both');
   const [selectedLocation, setSelectedLocation] = useState<LocationSearchResult | null>(null);
-  const [selectedPostOffice, setSelectedPostOffice] = useState<LocationSearchResult | null>(null);
-  const [selectedVillage, setSelectedVillage] = useState<LocationSearchResult | null>(null);
   const [villageText, setVillageText] = useState('');
   const [addressBn, setAddressBn] = useState('');
   const [stationName, setStationName] = useState('');
@@ -140,8 +137,6 @@ export function UserPanel({
     setSelectedCatIds([categories[0]?.id || 'cat-electric']);
     setServiceMode('both');
     setSelectedLocation(null);
-    setSelectedPostOffice(null);
-    setSelectedVillage(null);
     setVillageText('');
     setAddressBn('');
     setStationName('');
@@ -158,26 +153,6 @@ export function UserPanel({
     setProviderGpsStatus('');
   }
 
-  function captureProviderGps() {
-    if (!window.isSecureContext || !navigator.geolocation) {
-      setProviderGpsStatus('সঠিক GPS নিতে HTTPS-সমর্থিত ব্রাউজার প্রয়োজন।');
-      return;
-    }
-    setProviderGpsStatus('দোকান/কর্মস্থলের বর্তমান GPS নেওয়া হচ্ছে...');
-    navigator.geolocation.getCurrentPosition((position) => {
-      const lat = position.coords.latitude;
-      const lng = position.coords.longitude;
-      if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-        setProviderGpsStatus('বৈধ GPS স্থানাঙ্ক পাওয়া যায়নি।');
-        return;
-      }
-      setProviderCoords({lat,lng});
-      setProviderGpsStatus('সঠিক GPS পিন সংরক্ষণের জন্য প্রস্তুত।');
-    }, (error) => {
-      setProviderGpsStatus(error.code === 1 ? 'GPS অনুমতি বন্ধ। Browser Site Settings থেকে Location Allow করুন।' : error.code === 2 ? 'এই স্থানে GPS পাওয়া যায়নি।' : 'GPS নিতে সময় শেষ। আবার চেষ্টা করুন।');
-    }, {enableHighAccuracy:true,timeout:20000,maximumAge:0});
-  }
-
   function startEditContribution(item: ProviderProfile) {
     setEditingId(item.id);
     setEntityKind(item.entityKind);
@@ -189,6 +164,7 @@ export function UserPanel({
     setSelectedCatIds(item.categoryIds.length > 0 ? item.categoryIds : [categories[0]?.id || 'cat-other']);
     setServiceMode(item.serviceMode);
     setAddressBn(item.addressBn);
+    setProviderAddressParts({ divisionId:'', districtId:item.districtId || '', upazilaId:item.upazilaId || '', policeStationId:item.policeStationId || '', policeStationName:'', cityCorporationId:'', unionOrAreaId:item.unionOrAreaId || '', municipalityId:'', wardId:'', wardName:'', localAreaName:'', villageName:'', stationName:'' });
     setStationName('');
     setBaseRate(String(item.baseRate));
     setTravelFeeBase(String(item.travelFeeBase));
