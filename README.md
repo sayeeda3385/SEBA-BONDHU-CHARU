@@ -1487,8 +1487,8 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 
 ### ৩২.১ Repository, Branch ও Change-Control নীতি
 
-- Canonical Repository: `sayeeda3385/---SEBA-BONDHU-CHARU-`। একই নামে বা কাছাকাছি নামে অন্য Repository-কে অনুমান করে Source of Truth ধরা যাবে না।
-- বর্তমান Preview কাজের লক্ষ্য Branch: `phase-0-1-preview-foundation`; Preview deployment-এর সঙ্গে সংযুক্ত Branch/Commit বাস্তবে যাচাই করতে হবে।
+- Canonical Repository: `sayeeda3385/SEBA-BONDHU-CHARU`। পুরোনো `sayeeda3385/---SEBA-BONDHU-CHARU-` Repository কেবল Legacy Archive/Source; বর্তমান Source of Truth নয়।
+- বর্তমান Preview কাজের লক্ষ্য Branch: `preview/verified-foundation`; Render Service-এর সংযুক্ত Repository, Branch ও Commit Section 33 অনুযায়ী যাচাই করতে হবে।
 - **নতুন Branch-এর নিয়ম:** “প্রয়োজন হলে নতুন ব্রাঞ্চ তৈরি করে কাজ শেষ করে সাথে সাথে মার্জ এর কাজ সম্পন্ন করবে কিন্তু অপ্রয়োজনীয় কোন নতুন ব্রাঞ্চ তৈরি করা যাবে না”।
 - অর্থাৎ, বিদ্যমান Preview Branch-এ নিরাপদে কাজ করা গেলে নতুন Branch তৈরি করা যাবে না। আলাদা কাজ সমান্তরালভাবে করা, ঝুঁকিপূর্ণ পরিবর্তন বিচ্ছিন্ন রাখা, অথবা Review/Testing-এর প্রয়োজন থাকলেই কেবল নতুন Branch তৈরি করা যাবে।
 - নতুন Branch তৈরি করলে সেটিকে নির্দিষ্ট কাজ/উদ্দেশ্যসহ নাম দিতে হবে; কাজ সম্পন্ন, Review ও প্রয়োজনীয় Test পাস হওয়ার পর অযথা ফেলে না রেখে উপযুক্ত লক্ষ্য Branch-এ Merge/PR সম্পন্ন করতে হবে। Merge conflict হলে অন্ধভাবে Resolve বা Force Push নয়—দুই পাশের পরিবর্তন পর্যালোচনা করে সমাধান করতে হবে।
@@ -1705,18 +1705,18 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 
 **Detailed Specification:** [docs/PASSWORD_RECOVERY_SPEC_OTP_FREE_BN_EN.md](docs/PASSWORD_RECOVERY_SPEC_OTP_FREE_BN_EN.md)
 
-**Change Control:** শুধু `phase-0-1-preview-foundation` Preview Branch ও বিদ্যমান Preview Neon Database-এ বাস্তবায়ন; unrelated branch merge, main/Production, PRINT CHARU বা Supabase migration নয়। Preview Database migration-এর আগে backup বাধ্যতামূলক।
+**Change Control:** শুধু `sayeeda3385/SEBA-BONDHU-CHARU` Repository-এর `preview/verified-foundation` Branch ও বিদ্যমান Preview Neon Database-এ বাস্তবায়ন; unrelated branch merge, main/Production, PRINT CHARU বা Supabase migration নয়। Preview Database migration-এর আগে backup বাধ্যতামূলক।
 
 
 ### ৩২.২১ ১০ ডিসেম্বর ২০২৬ — Preview Data Audit ও Implementation Evidence
 
 - ৪ ডিসেম্বরের Preview Neon snapshot `app_state_backups.backup_id=2`-এ ২৭টি Category এবং ২৮টি Provider Profile ID পাওয়া গেছে। Master Requirement-এর ২৭টি user-added profile-এর বাইরে snapshot-এ থাকা অতিরিক্ত baseline profile-টিও নিরাপত্তার জন্য Protected Set-এ রাখা হয়েছে।
 - ২৭টি Category ID-এর ২৭টিই বর্তমান DB-তে আছে। ২৮টি baseline Provider ID-এর ২৭টি সরাসরি আছে; পুরোনো `prv-1e4eb86c` Profile ID `prv-dc259cc3`-এ documented merge alias হিসেবে আছে।
-- ১০ ডিসেম্বরের read-only Neon audit: ৫৮ Category, ৪১৪ Provider, ১৯ User, ৬ Booking; `app_state` revision 1726। ৮৬টি অনুপস্থিত Provider Profile ফিরিয়ে আনা/Import করা হয়নি। এই বর্তমান count-কে ৫৭১টি অতিরিক্ত রেকর্ড পুনরুদ্ধার হয়েছে বলে ব্যাখ্যা করা যাবে না।
+- ১০ ডিসেম্বরের read-only Neon audit: ৫৮ Category, ৪১৪ Provider, ১৯ User, ৬ Booking এবং ২৫৫ Provider Candidate; `app_state` revision 1726। Candidate Pool-এ ২৫৫টি Approved ও ০টি Pending; Provider Profile-এ ২৪১টি Unverified ও ১৭৩টি Verified। ৮৬টি অনুপস্থিত Provider Profile ফিরিয়ে আনা/Import করা হয়নি। এই বর্তমান count-কে ৫৭১টি অতিরিক্ত রেকর্ড পুনরুদ্ধার হয়েছে বলে ব্যাখ্যা করা যাবে না।
 - Protected baseline manifest: [docs/PROTECTED_DATA_BASELINE_2026-12-10_BN.md](docs/PROTECTED_DATA_BASELINE_2026-12-10_BN.md)। Canonical Preview startup-এ baseline missing/duplicate হলে service startup block হবে; কোনো auto-restore হবে না। Protected Profile-এর permanent delete API-তেও block যুক্ত হয়েছে।
 - Runtime log-এ `Preview protected-data gate passed: 27 categories; 28 baseline provider IDs (including one documented merge alias).` এবং Neon revision 1726 load নিশ্চিত হয়েছে।
 - Owner Claim-এর registration detection, claim request, Admin review inbox, independent verification method ও minimum verification note, stable Profile ID preservation এবং audit log source-এ যুক্ত। ফোন নম্বর match একা ownership proof নয়; Admin approval ছাড়া Owner Link বদলাবে না। **Status: PARTIAL** — বাস্তব account-to-approval-to-reload E2E, multi-match ও negative authorization test বাকি।
-- GitHub Actions run `48499557057`-এ TypeScript, Unit Tests ও Production Build PASS। Render deploy `dep-dcd5ks6vnggc73f23q30` Live; app code commit `d18f5553ea38ef585c14ed3d217705ffc082f2bb`।
+- GitHub Actions run `48502202890`-এ TypeScript, Unit Tests ও Production Build PASS। Render deploy `dep-dcd5t45a14qc73c9hq40` Live; app code commit `42afb9da5fc7ec8b494ba994f8848a020a980727` (Worker/Shop Review Inbox ও Reviewer Assignment)। Runtime log-এ protected-data gate PASS, Neon revision 1726 load এবং server startup নিশ্চিত হয়েছে।
 - Password Recovery-তে Reviewer Assignment, Under Review/Need More Evidence/Approve/Reject, role-based approval (Admin account-এ Super Admin approval), ১৫ মিনিটের single-use Reset Grant, hash-only storage, session revocation এবং non-enumerating Status Tracking Token/decoy response যোগ হয়েছে। **Status: PARTIAL** — Creator break-glass, AI knowledge index, full audit-history UX এবং বাস্তব Preview E2E/security test বাকি।
 - Profile Photo-তে Android Camera/File Picker UI আছে; কিন্তু secure object storage, reload/restart persistence এবং real Android device test এখনও আলাদাভাবে প্রমাণিত নয়।
 - GPS/Map, Booking/Quotation, Pending Review, AI Documentation Knowledge Base, Creator Contact, Notification, Mobile UI, Session Persistence, Security/IDOR এবং full regression-এর বাকি Acceptance Test Outstanding থাকবে যতক্ষণ না প্রত্যেকটির বাস্তব Preview evidence PASS হয়।
@@ -1738,9 +1738,9 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 - **Runtime / Build / Start:** Node; `npm install && npm run build`; `npm start`
 - **Auto Deploy:** Enabled (commit-triggered)
 - **Region / Plan:** Singapore / Free
-- **Latest verified application commit:** `d18f5553ea38ef585c14ed3d217705ffc082f2bb`
-- **Latest verified Render deploy:** `dep-dcd5ks6vnggc73f23q30` (Live)
-- **Latest Preview CI:** GitHub Actions run `48499557057` (TypeScript, unit tests and production build passed)
+- **Latest verified application commit:** `42afb9da5fc7ec8b494ba994f8848a020a980727`
+- **Latest verified Render deploy:** `dep-dcd5t45a14qc73c9hq40` (Live)
+- **Latest Preview CI:** GitHub Actions run `48502202890` (TypeScript, unit tests and production build passed)
 - **Database:** Neon PostgreSQL Preview, database `seba_bondhu_preview`; runtime log confirmed protected-data gate passed and state loaded at revision `1726`.
 
 ### বাধ্যতামূলক Development & Change-Control Rules
