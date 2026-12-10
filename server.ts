@@ -1030,6 +1030,28 @@ export function createApp() {
     });
   });
 
+  app.get('/api/locations/children', (req, res) => {
+    const validTypes = new Set<LocationType>([
+      'division', 'district', 'upazila', 'police_station', 'union',
+      'municipality', 'city_corporation', 'ward', 'village',
+    ]);
+    const types = String(req.query.types || '')
+      .split(',')
+      .map((value) => value.trim())
+      .filter((value): value is LocationType => validTypes.has(value as LocationType));
+    const parentId = req.query.parent_id ? String(req.query.parent_id) : null;
+    const db = getDb();
+    const map = new Map(db.locations.map((location) => [location.id, location]));
+    const items = db.locations
+      .filter((location) =>
+        location.status === 'active' &&
+        types.includes(location.type) &&
+        (parentId ? location.parentId === parentId : location.type === 'division')
+      )
+      .map((location) => formatLocationResult(location, map));
+    res.json({ items });
+  });
+
   app.get('/api/locations/hierarchy', (_req, res) => {
     const db = getDb();
     const map = new Map(db.locations.map((l) => [l.id, l]));
