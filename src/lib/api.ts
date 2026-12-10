@@ -257,14 +257,10 @@ export const api = {
   getLocationsHierarchy: () =>
     requestJson<{ items: LocationSearchResult[] }>('/api/locations/hierarchy'),
 
-  getLocationChildren: async (parentId: string | null, types: string[]) => {
-    const response = await requestJson<{ items: LocationSearchResult[] }>('/api/locations/hierarchy');
-    return {
-      items: response.items.filter((item) =>
-        item.location.parentId === parentId &&
-        (types.length === 0 || types.includes(item.location.type))
-      ),
-    };
+  getLocationChildren: (parentId: string | null, types: string[]) => {
+    const params = new URLSearchParams({ types: types.join(',') });
+    if (parentId) params.set('parent_id', parentId);
+    return requestJson<{ items: LocationSearchResult[] }>(`/api/locations/children?${params.toString()}`);
   },
 
   // Categories & Services
