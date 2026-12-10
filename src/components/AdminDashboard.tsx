@@ -817,7 +817,7 @@ export function AdminDashboard({
             </select>
                         <div className="space-y-2 rounded-xl border border-[#235643] p-3">
               <div className="text-xs font-bold text-[#D6EAE1]">ঠিকানা নির্বাচন ও GPS / ঠিকানা থেকে অবস্থান</div>
-              <RegistrationLocationSelector selected={wrkLocation} onChange={(nextLocation) => { if (nextLocation?.location.id !== wrkLocation?.location.id) setWrkGps(null); setWrkLocation(nextLocation); }} initialParts={wrkAddressParts} onAddressChange={setWrkAddressParts} initialCoordinates={wrkGps} onCoordinatesChange={(point, precision) => setWrkGps(point ? { ...point, precision } : null)} />
+              <RegistrationLocationSelector selected={wrkLocation} onChange={(nextLocation) => { if (nextLocation?.location.id !== wrkLocation?.location.id) setWrkGps(null); setWrkLocation(nextLocation); }} initialParts={wrkAddressParts} onAddressChange={setWrkAddressParts} initialCoordinates={wrkGps} onCoordinatesChange={(point, precision) => setWrkGps(point ? { ...point, precision: precision ?? 'area' } : null)} />
             </div>
             <input
               type="text"
