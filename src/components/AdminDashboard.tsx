@@ -31,6 +31,7 @@ export type AdminSection =
   | 'categories'
   | 'providers'
   | 'provider-candidates'
+  | 'provider-review'
   | 'provider-claims'
   | 'reviews'
   | 'locations'
@@ -117,6 +118,7 @@ export function AdminDashboard({
   const [reviewsList, setReviewsList] = useState<(Review & { providerName?: string })[]>([]);
   const [providerCandidates, setProviderCandidates] = useState<ProviderCandidate[]>([]);
   const [providerClaims, setProviderClaims] = useState<ProviderClaimRequest[]>([]);
+  const [providerReviewQueue, setProviderReviewQueue] = useState<ProviderProfile[]>([]);
   const [candidateSummary, setCandidateSummary] = useState({ total: 0, pending: 0, approved: 0, rejected: 0, matchedExistingProfiles: 0 });
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [notice, setNotice] = useState('');
@@ -182,7 +184,7 @@ export function AdminDashboard({
 
   async function loadAdminData() {
     try {
-      const [ov, usr, locs, cmp, aud, ntc, rev, candidates, claims] = await Promise.all([
+      const [ov, usr, locs, cmp, aud, ntc, rev, candidates, claims, providerReview] = await Promise.all([
         api.adminOverview(),
         api.adminUsers(),
         api.getLocationsHierarchy(),
@@ -192,6 +194,7 @@ export function AdminDashboard({
         api.adminReviews(),
         api.adminProviderCandidates(),
         api.adminProviderClaims(),
+        api.adminProviderReview(),
       ]);
       setStats(ov.stats);
       setSysConfig(ov.systemConfig);
@@ -204,6 +207,7 @@ export function AdminDashboard({
       setReviewsList(rev.items);
       setProviderCandidates(candidates.items);
       setProviderClaims(claims.items);
+      setProviderReviewQueue(providerReview.items);
       setCandidateSummary(candidates.summary || { total: candidates.items.length, pending: candidates.items.filter((x) => x.status === 'pending_review').length, approved: candidates.items.filter((x) => x.status === 'approved').length, rejected: candidates.items.filter((x) => x.status === 'rejected').length, matchedExistingProfiles: 0 });
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'অ্যাডমিন ডেটা লোড হয়নি।');
@@ -401,6 +405,7 @@ export function AdminDashboard({
               ['categories', 'ক্যাটাগরি বিল্ডার'],
               ['providers', `কর্মী ও দোকান · প্রোফাইল যাচাই ${providers.filter((p) => p.verificationStatus === 'pending_review' || p.verificationStatus === 'unverified').length}`],
               ['provider-candidates', `নতুন প্রতিষ্ঠান/সেবাদাতা · অপেক্ষমাণ ${candidateSummary.pending}`],
+              ['provider-review', `কর্মী/দোকান যাচাই · অপেক্ষমাণ ${providerReviewQueue.length}`],
               ['provider-claims', `প্রোফাইল মালিকানা দাবি · অপেক্ষমাণ ${providerClaims.filter((item) => item.status === 'pending_review').length}`],
               ['reviews', 'রিভিউ মডারেশন'],
               ['locations', 'লোকেশন (থানা/ইউনিয়ন)'],
@@ -795,7 +800,7 @@ export function AdminDashboard({
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => { const linkedUser = users.find((u) => u.id === p.userId || u.phoneNormalized === p.phoneNormalized) || null; setProfileToView({ user: linkedUser, provider: p }); }} className="min-h-10 px-3 py-2 bg-[#164B37] text-[#B8F3DC] border border-emerald-600/40 rounded-lg text-xs font-semibold">প্রোফাইল</button>
                 <button type="button" onClick={() => handleEditProvider(p)} className="min-h-10 px-3 py-2 bg-[#081D16] text-emerald-200 border border-emerald-600/40 rounded-lg text-xs font-semibold">Edit</button>
-                <button type="button" onClick={async () => { await api.adminVerifyProvider(p.id, 'verified'); onRefreshCatalog(); }} className="min-h-10 px-3 py-2 bg-[#7DE0C1] text-[#05241B] rounded-lg text-xs font-bold">Verify</button>
+                <button type="button" onClick={() => setSection('provider-review')} className="min-h-10 px-3 py-2 bg-[#7DE0C1] text-[#05241B] rounded-lg text-xs font-bold">Review Inbox</button>
                 <button type="button" onClick={async () => { await api.adminVerifyProvider(p.id, 'suspended'); onRefreshCatalog(); }} className="min-h-10 px-3 py-2 bg-amber-950/60 text-amber-200 border border-amber-500/40 rounded-lg text-xs font-semibold">Suspend</button>
               </div></article>)}
           </div>
@@ -832,13 +837,10 @@ export function AdminDashboard({
 
                       <button
                         type="button"
-                        onClick={async () => {
-                          await api.adminVerifyProvider(p.id, 'verified');
-                          onRefreshCatalog();
-                        }}
+                        onClick={() => setSection('provider-review')}
                         className="px-2.5 py-1 bg-[#7DE0C1] text-[#05241B] rounded-md text-[11px] font-bold inline-flex items-center gap-1"
                       >
-                        <CheckCircle2 className="w-3 h-3" /> Verify
+                        <CheckCircle2 className="w-3 h-3" /> Review Inbox
                       </button>
                       <button
                         type="button"
@@ -1257,6 +1259,61 @@ export function AdminDashboard({
             </div>
           ))}
         </div>
+      )}
+
+      {section === 'provider-review' && (
+        <section className="rounded-2xl border border-emerald-700/50 bg-[#0D261D] p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-white">কর্মী ও দোকান Profile Review Inbox</h3>
+              <p className="mt-1 text-xs text-[#BBD6CB]">Customer-submitted, community-submitted এবং self-registered Worker/Shop profile এখানে যাচাই করুন। ফোন নম্বর একা ownership/identity proof নয়।</p>
+            </div>
+            <button type="button" onClick={() => void loadAdminData()} className="min-h-11 rounded-xl border border-emerald-500/50 px-4 py-3 text-sm font-bold text-emerald-100">রিফ্রেশ</button>
+          </div>
+          {providerReviewQueue.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[#39765D] p-6 text-center text-sm text-[#BBD6CB]">এই Reviewer-এর জন্য কোনো Pending Worker/Shop Profile নেই।</div>
+          ) : providerReviewQueue.map((provider) => (
+            <article key={provider.id} className="rounded-xl border border-[#285943] bg-[#081D16] p-3 sm:p-4 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-bold text-sm text-white">{provider.displayName} · {provider.entityKind === 'shop' ? 'দোকান/প্রতিষ্ঠান' : 'কর্মী/সেবাদাতা'}</div>
+                <span className="rounded-full bg-amber-900/60 px-3 py-1 text-xs font-bold text-amber-200">{provider.verificationStatus === 'unverified' ? 'যাচাই বাকি' : 'পর্যালোচনা অপেক্ষমাণ'}</span>
+              </div>
+              <div className="text-xs text-[#BBD6CB]">Profile ID: {provider.id} · মোবাইল: {provider.phoneNormalized.slice(0,4)}••••{provider.phoneNormalized.slice(-2)}</div>
+              <div className="text-xs text-[#9CC0B1]">Source: {provider.source} · Submitter: {provider.submittedByUserId || 'সিস্টেম/Owner'} · Category: {provider.categoryIds.map((id) => categories.find((item) => item.id === id)?.nameBn || id).join(' · ')}</div>
+              <div className="text-xs text-[#9CC0B1]">দায়িত্বপ্রাপ্ত: {users.find((item) => item.id === provider.assignedReviewerId)?.fullName || 'নির্ধারিত নয়'}</div>
+              {provider.reviewNotes && <div className="text-xs text-[#C7DFD4]">Review Note: {provider.reviewNotes}</div>}
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button type="button" onClick={async () => {
+                  const reviewers = users.filter((item) => ['admin','super_admin'].includes(item.role) && item.accountStatus === 'active');
+                  const chosen = window.prompt('দায়িত্বপ্রাপ্ত Admin-এর User ID লিখুন:\n' + reviewers.map((item) => `${item.id} — ${item.fullName}`).join('\n'), provider.assignedReviewerId || '');
+                  if (!chosen) return;
+                  try { await api.adminReviewProvider(provider.id, { action: 'assign', assignedReviewerId: chosen.trim().split(' — ')[0], notes: 'স্বাধীন পরিচয় ও প্রোফাইল যাচাইয়ের জন্য দায়িত্ব দেওয়া হয়েছে।' }); await loadAdminData(); setNotice('Worker/Shop profile reviewer assign হয়েছে।'); }
+                  catch (err) { setError(err instanceof Error ? err.message : 'Reviewer assign করা যায়নি।'); }
+                }} className="min-h-11 rounded-lg border border-sky-500/40 px-3 py-2 text-xs text-sky-200">Reviewer দিন</button>
+                <button type="button" onClick={async () => {
+                  const method = window.prompt('স্বাধীন যাচাই-পদ্ধতি: in_person / business_document / existing_contact / video_call / other');
+                  if (!method) return;
+                  const verificationNotes = window.prompt('কোন প্রমাণ স্বাধীনভাবে যাচাই করেছেন? কমপক্ষে ২০ অক্ষর লিখুন।');
+                  if (!verificationNotes || verificationNotes.trim().length < 20) { setError('Verification note কমপক্ষে ২০ অক্ষরের হতে হবে।'); return; }
+                  try { await api.adminReviewProvider(provider.id, { action: 'approve', verificationMethod: method.trim() as 'in_person' | 'business_document' | 'existing_contact' | 'video_call' | 'other', verificationNotes }); await loadAdminData(); onRefreshCatalog(); setNotice('Profile যাচাই করে অনুমোদন করা হয়েছে।'); }
+                  catch (err) { setError(err instanceof Error ? err.message : 'Profile approve করা যায়নি।'); }
+                }} className="min-h-11 rounded-lg bg-[#7DE0C1] px-3 py-2 text-xs font-bold text-[#05241B]">যাচাই করে অনুমোদন</button>
+                <button type="button" onClick={async () => {
+                  const notes = window.prompt('প্রত্যাখ্যানের কারণ লিখুন (কমপক্ষে ১০ অক্ষর):');
+                  if (!notes || notes.trim().length < 10) return;
+                  try { await api.adminReviewProvider(provider.id, { action: 'reject', notes }); await loadAdminData(); onRefreshCatalog(); setNotice('Profile প্রত্যাখ্যান করা হয়েছে।'); }
+                  catch (err) { setError(err instanceof Error ? err.message : 'Profile reject করা যায়নি।'); }
+                }} className="min-h-11 rounded-lg border border-rose-500/40 px-3 py-2 text-xs text-rose-200">প্রত্যাখ্যান</button>
+                <button type="button" onClick={async () => {
+                  const notes = window.prompt('আরও কী তথ্য প্রয়োজন? কারণ লিখুন:');
+                  if (!notes || notes.trim().length < 10) return;
+                  try { await api.adminReviewProvider(provider.id, { action: 'need_more_info', notes }); await loadAdminData(); setNotice('আরও তথ্য চাওয়া হয়েছে।'); }
+                  catch (err) { setError(err instanceof Error ? err.message : 'Review update করা যায়নি।'); }
+                }} className="min-h-11 rounded-lg border border-violet-500/40 px-3 py-2 text-xs text-violet-200">আরও তথ্য</button>
+              </div>
+            </article>
+          ))}
+        </section>
       )}
 
       {section === 'provider-candidates' && (
