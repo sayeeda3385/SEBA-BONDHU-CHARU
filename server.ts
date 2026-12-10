@@ -26,6 +26,7 @@ import type {
   NoticeItem,
   NoticePriority,
   PasswordResetRequest,
+  PasswordResetGrant,
   ProviderProfile,
   ProviderCandidate,
   ProviderClaimRequest,
@@ -741,6 +742,58 @@ export function createApp() {
     appendAuditLog({ actorId: user.id, actorName: user.fullName, actorRole: user.role, action: 'PASSWORD_RESET_BY_RECOVERY_CODE', entity: 'user_security', entityId: user.id, summary: 'Password reset with a single-use recovery code; all active sessions revoked.' });
     await flushPersistentStore();
     res.json({ ok: true, message: 'পাসওয়ার্ড পরিবর্তন হয়েছে। নতুন পাসওয়ার্ড দিয়ে আবার লগইন করুন।' });
+  });
+
+  // Supervised, non-OTP reset grant. Plaintext is returned once to the authorized reviewer for an independently authenticated handoff.
+  app.post('/api/auth/password-reset/by-grant', async (req, res) => {
+    const phoneRes = normalizeBdPhone(String(req.body?.phone || ''));
+    const grantToken = typeof req.body?.grantToken === 'string' ? req.body.grantToken.trim() : '';
+    const newPassword = req.body?.newPassword;
+    if (!phoneRes.valid || !phoneRes.normalized || grantToken.length < 32 || grantToken.length > 256 ||
+        typeof newPassword !== 'string' || newPassword.length < 10) {
+      return res.status(400).json({ error: 'মোবাইল, বৈধ Reset Grant এবং কমপক্ষে ১০ অক্ষরের নতুন পাসওয়ার্ড দিন।' });
+    }
+    const rate = checkLoginRateLimit(phoneRes.normalized);
+    if (!rate.allowed) return res.status(429).json({ error: 'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
+    const db = getDb();
+    const user = db.users.find((item) => item.phoneNormalized === phoneRes.normalized);
+    const now = new Date();
+    const grant = user && Array.isArray(db.passwordResetGrants)
+      ? db.passwordResetGrants.find((item) =>
+          item.userId === user.id &&
+          item.tokenHash === hashToken(item.salt + grantToken) &&
+          !item.usedAt && !item.revokedAt &&
+          new Date(item.expiresAt).getTime() > now.getTime()
+        )
+      : undefined;
+    if (!user || !grant) {
+      recordLoginFailure(phoneRes.normalized);
+      return res.status(400).json({ error: 'Reset Grant বা তথ্য সঠিক নয়, অথবা Grant-এর মেয়াদ শেষ/ব্যবহৃত হয়েছে।' });
+    }
+    clearLoginFailures(phoneRes.normalized);
+    grant.usedAt = now.toISOString();
+    user.passwordHash = hashPassword(newPassword);
+    user.mustChangePassword = false;
+    user.updatedAt = now.toISOString();
+    for (const session of Object.values(db.sessions)) {
+      if (session.userId === user.id && !session.revokedAt) session.revokedAt = Date.now();
+    }
+    const recoveryRequest = db.passwordResetRequests.find((item) => item.id === grant.requestId && item.userId === user.id);
+    if (recoveryRequest) {
+      recoveryRequest.status = 'completed';
+      recoveryRequest.reviewedAt = now.toISOString();
+    }
+    appendAuditLog({
+      actorId: user.id,
+      actorName: user.fullName,
+      actorRole: user.role,
+      action: 'PASSWORD_RESET_BY_SUPERVISED_GRANT',
+      entity: 'user_security',
+      entityId: user.id,
+      summary: 'Password reset with a single-use, expiring supervised reset grant; all active sessions revoked.',
+    });
+    await flushPersistentStore();
+    res.json({ ok: true, message: 'পাসওয়ার্ড পরিবর্তন হয়েছে। নিরাপত্তার জন্য সব পুরোনো Session বন্ধ করা হয়েছে; নতুন পাসওয়ার্ড দিয়ে আবার Login করুন।' });
   });
 
   // Human-assisted recovery request. Public response is deliberately generic.
@@ -1904,6 +1957,127 @@ export function createApp() {
       items: db.users.map(sanitizeUser),
       passwordResetRequests: db.passwordResetRequests,
     });
+  });
+
+  app.patch('/api/admin/password-recovery/:id', requireAdmin, async (req: AuthedRequest, res) => {
+    const db = getDb();
+    const request = db.passwordResetRequests.find((item) => item.id === req.params.id);
+    if (!request) return res.status(404).json({ error: 'রিকভারি অনুরোধ পাওয়া যায়নি।' });
+    const targetUser = db.users.find((item) => item.id === request.userId);
+    if (!targetUser) return res.status(404).json({ error: 'সংশ্লিষ্ট অ্যাকাউন্ট পাওয়া যায়নি।' });
+    const reviewer = req.authUser!;
+    if (reviewer.userId === targetUser.id) return res.status(403).json({ error: 'নিজের Password Recovery নিজে অনুমোদন করা যাবে না।' });
+    const action = String(req.body?.action || '');
+    const notes = typeof req.body?.notes === 'string' ? req.body.notes.trim().slice(0, 1200) : '';
+
+    if (action === 'assign') {
+      const assignedReviewerId = String(req.body?.assignedReviewerId || '');
+      const assigned = db.users.find((item) => item.id === assignedReviewerId && ['admin', 'super_admin'].includes(item.role) && item.accountStatus === 'active');
+      if (!assigned) return res.status(400).json({ error: 'নির্বাচিত দায়িত্বপ্রাপ্ত ব্যক্তি সক্রিয় Admin নন।' });
+      request.assignedReviewerId = assigned.id;
+      request.status = 'under_review';
+      request.reviewNotes = notes || 'পরিচয় যাচাইয়ের জন্য দায়িত্ব দেওয়া হয়েছে।';
+    } else if (action === 'under_review') {
+      if (request.assignedReviewerId && request.assignedReviewerId !== reviewer.userId && reviewer.role !== 'super_admin') {
+        return res.status(403).json({ error: 'এই অনুরোধটি অন্য Reviewer-এর দায়িত্বে রয়েছে।' });
+      }
+      request.status = 'under_review';
+      if (notes) request.reviewNotes = notes;
+    } else if (action === 'need_more_evidence') {
+      if (notes.length < 10) return res.status(400).json({ error: 'আরও প্রমাণ চাওয়ার কারণ কমপক্ষে ১০ অক্ষরে লিখুন।' });
+      request.status = 'need_more_evidence';
+      request.reviewNotes = notes;
+    } else if (action === 'reject') {
+      if (notes.length < 10) return res.status(400).json({ error: 'প্রত্যাখ্যানের কারণ কমপক্ষে ১০ অক্ষরে লিখুন।' });
+      request.status = 'rejected';
+      request.reviewNotes = notes;
+      request.reviewedAt = new Date().toISOString();
+      request.reviewedByUserId = reviewer.userId;
+      request.reviewedByName = reviewer.fullName;
+    } else if (action === 'approve') {
+      // A Super Admin account (including Creator) must use the separate offline break-glass path.
+      if (targetUser.role === 'super_admin') {
+        return res.status(403).json({ error: 'Creator/Super Admin Recovery অ্যাপের ভেতরে অনুমোদন করা যাবে না; স্বাধীন break-glass যাচাই প্রয়োজন।' });
+      }
+      if (targetUser.role === 'admin' && reviewer.role !== 'super_admin') {
+        return res.status(403).json({ error: 'Admin Account Recovery অনুমোদনে Creator/Super Admin Approval প্রয়োজন।' });
+      }
+      if (request.assignedReviewerId && request.assignedReviewerId !== reviewer.userId && reviewer.role !== 'super_admin') {
+        return res.status(403).json({ error: 'এই অনুরোধটি অন্য Reviewer-এর দায়িত্বে রয়েছে।' });
+      }
+      const verificationMethod = String(req.body?.verificationMethod || '');
+      const verificationNotes = typeof req.body?.verificationNotes === 'string' ? req.body.verificationNotes.trim() : '';
+      const allowedMethods = ['in_person', 'known_contact', 'business_document', 'video_call', 'other'];
+      if (!allowedMethods.includes(verificationMethod) || verificationNotes.length < 20) {
+        return res.status(400).json({ error: 'স্বাধীন যাচাই-পদ্ধতি নির্বাচন করে কমপক্ষে ২০ অক্ষরের যাচাই নোট লিখুন। শুধু ফোন নম্বর মিল যথেষ্ট নয়।' });
+      }
+      if (!Array.isArray(db.passwordResetGrants)) db.passwordResetGrants = [];
+      for (const previous of db.passwordResetGrants) {
+        if (previous.requestId === request.id && !previous.usedAt && !previous.revokedAt) previous.revokedAt = new Date().toISOString();
+      }
+      const rawToken = crypto.randomBytes(32).toString('base64url');
+      const salt = crypto.randomBytes(16).toString('hex');
+      const createdAt = new Date();
+      const expiresAt = new Date(createdAt.getTime() + 15 * 60 * 1000);
+      const grant: PasswordResetGrant = {
+        id: `pwg-${crypto.randomUUID()}`,
+        requestId: request.id,
+        userId: targetUser.id,
+        salt,
+        tokenHash: hashToken(salt + rawToken),
+        createdAt: createdAt.toISOString(),
+        expiresAt: expiresAt.toISOString(),
+        issuedByUserId: reviewer.userId,
+      };
+      db.passwordResetGrants.push(grant);
+      request.status = 'approved';
+      request.verificationMethod = verificationMethod as PasswordResetRequest['verificationMethod'];
+      request.verificationNotes = verificationNotes.slice(0, 1200);
+      request.reviewNotes = notes || 'স্বাধীন পরিচয় যাচাই সম্পন্ন হয়েছে।';
+      request.reviewedAt = createdAt.toISOString();
+      request.reviewedByUserId = reviewer.userId;
+      request.reviewedByName = reviewer.fullName;
+      request.grantExpiresAt = grant.expiresAt;
+      appendAuditLog({
+        actorId: reviewer.userId,
+        actorName: reviewer.fullName,
+        actorRole: reviewer.role,
+        action: 'PASSWORD_RECOVERY_APPROVED',
+        entity: 'password_recovery',
+        entityId: request.id,
+        summary: `Approved supervised recovery for user ${targetUser.id}; a 15-minute single-use grant was issued.`,
+      });
+      await flushPersistentStore();
+      return res.json({
+        request,
+        grantToken: rawToken,
+        grantExpiresAt: grant.expiresAt,
+        handoffWarning: 'এই Grant একবারই দেখানো হচ্ছে। কেবল স্বাধীনভাবে পরিচয় যাচাই করা ব্যক্তিকে নিরাপদ সরাসরি handoff করুন; SMS/Email/Chat-এ পাঠাবেন না।',
+      });
+    } else if (action === 'cancel') {
+      if (reviewer.role !== 'super_admin' && request.status !== 'pending') {
+        return res.status(403).json({ error: 'চলমান Recovery Request বাতিল করতে Super Admin অনুমতি প্রয়োজন।' });
+      }
+      request.status = 'cancelled';
+      request.reviewNotes = notes || 'অনুরোধ বাতিল করা হয়েছে।';
+    } else {
+      return res.status(400).json({ error: 'অবৈধ Recovery action।' });
+    }
+
+    request.reviewedAt = new Date().toISOString();
+    request.reviewedByUserId = reviewer.userId;
+    request.reviewedByName = reviewer.fullName;
+    appendAuditLog({
+      actorId: reviewer.userId,
+      actorName: reviewer.fullName,
+      actorRole: reviewer.role,
+      action: `PASSWORD_RECOVERY_${action.toUpperCase()}`,
+      entity: 'password_recovery',
+      entityId: request.id,
+      summary: `Updated recovery request ${request.id} to ${request.status}.`,
+    });
+    await flushPersistentStore();
+    res.json({ request });
   });
 
   app.put('/api/admin/users/:id/profile', requireAdmin, async (req: AuthedRequest, res) => {
