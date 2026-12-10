@@ -58,6 +58,23 @@ type RoutingPoint = { lat: number; lng: number };
 const roadDistanceCache = new Map<string, number | null>();
 let lastRoutingRequestAt = 0;
 let routingQueue: Promise<void> = Promise.resolve();
+const bookingSlotLocks = new Map<string, Promise<void>>();
+
+function bookingSlotKey(providerId: string, scheduledDate: string, scheduledTime: string, serviceMode: string, selectedBranchId?: string) {
+  return [providerId, scheduledDate, scheduledTime, serviceMode, selectedBranchId || ''].join('|');
+}
+
+async function acquireBookingSlotLock(key: string): Promise<() => void> {
+  const previous = bookingSlotLocks.get(key) || Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => { release = resolve; });
+  bookingSlotLocks.set(key, current);
+  await previous;
+  return () => {
+    release();
+    if (bookingSlotLocks.get(key) === current) bookingSlotLocks.delete(key);
+  };
+}
 
 async function getRoadDistances(origin: RoutingPoint, destinations: RoutingPoint[]): Promise<(number | null)[]> {
   const valid = (p: RoutingPoint) => Number.isFinite(p.lat) && Number.isFinite(p.lng) &&
@@ -200,6 +217,31 @@ function readRefreshCookie(req: Request): { sessionId: string; refreshToken: str
 export function createApp() {
   const app = express();
   app.use(express.json({ limit: '2mb' }));
+  app.disable('x-powered-by');
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(self), geolocation=(self), microphone=()');
+    if (process.env.NODE_ENV === 'production') {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+      const origin = req.get('origin');
+      const refreshCookiePresent = req.headers.cookie?.split(';').some((part) => part.trim().startsWith('sb_refresh='));
+      if (refreshCookiePresent && origin) {
+        try {
+          const originUrl = new URL(origin);
+          if (originUrl.host !== req.get('host') || originUrl.protocol !== `${req.protocol}:`) {
+            return res.status(403).json({ error: 'Cross-site request blocked.' });
+          }
+        } catch {
+          return res.status(403).json({ error: 'Invalid request origin.' });
+        }
+      }
+    }
+    next();
+  });
   app.use((req, res, next) => {
     const sendJson = res.json.bind(res);
     // These auth handlers await createSessionForUser(), which already flushes
@@ -1033,7 +1075,7 @@ export function createApp() {
     }
     const kind = entityKind === 'shop' ? 'shop' : 'worker';
     const duplicate = db.providers.find(
-      (p) => p.phoneNormalized === phoneRes.normalized && p.entityKind === kind
+      (p) => p.phoneNormalized === phoneRes.normalized || (p.additionalPhones || []).includes(phoneRes.normalized!)
     );
     if (duplicate) {
       return res.status(409).json({
@@ -1196,6 +1238,11 @@ export function createApp() {
       if (!phoneRes.valid || !phoneRes.normalized) {
         return res.status(400).json({ error: phoneRes.error });
       }
+      const usedByOtherAccount = db.users.some((u) => u.id !== provider.userId && (u.phoneNormalized === phoneRes.normalized || (u.mobileNumbers || []).includes(phoneRes.normalized!)));
+      const usedByOtherProvider = db.providers.some((p) => p.id !== provider.id && (p.phoneNormalized === phoneRes.normalized || (p.additionalPhones || []).includes(phoneRes.normalized!)));
+      if (usedByOtherAccount || usedByOtherProvider) {
+        return res.status(409).json({ error: 'এই মোবাইল নম্বরটি অন্য অ্যাকাউন্ট বা সেবা প্রোফাইলে ব্যবহৃত।' });
+      }
       provider.phoneNormalized = phoneRes.normalized;
     }
     if (req.body?.additionalPhones !== undefined) {
@@ -1320,7 +1367,7 @@ export function createApp() {
     res.json({ items: [...items].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) });
   });
 
-  app.post('/api/bookings', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/bookings', requireAuth, async (req: AuthedRequest, res) => {
     const auth = req.authUser!;
     const {
       providerId,
@@ -1364,15 +1411,18 @@ export function createApp() {
       return res.status(400).json({ error: 'তারিখ ও সময় নির্ধারণ করুন।' });
     }
 
-    if (hasBookingSlotConflict(db.bookings, {
+    const slotKey = bookingSlotKey(provider.id, String(scheduledDate), String(scheduledTime), serviceMode, typeof selectedBranchId === 'string' ? selectedBranchId : undefined);
+    const releaseSlot = await acquireBookingSlotLock(slotKey);
+    try {
+      if (hasBookingSlotConflict(db.bookings, {
       providerId: provider.id,
       scheduledDate: String(scheduledDate),
       scheduledTime: String(scheduledTime),
       serviceMode,
       selectedBranchId: typeof selectedBranchId === 'string' ? selectedBranchId : undefined,
-    })) {
-      return res.status(409).json({ error: 'এই প্রোভাইডারের নির্বাচিত সময়টি ইতোমধ্যে বুকিংয়ের জন্য সংরক্ষিত। অনুগ্রহ করে অন্য সময় নির্বাচন করুন।' });
-    }
+      })) {
+        return res.status(409).json({ error: 'এই প্রোভাইডারের নির্বাচিত সময়টি ইতোমধ্যে বুকিংয়ের জন্য সংরক্ষিত। অনুগ্রহ করে অন্য সময় নির্বাচন করুন।' });
+      }
     if (!description || String(description).trim().length < 5) {
       return res.status(400).json({ error: 'কাজের সংক্ষিপ্ত বিবরণ লিখুন।' });
     }
@@ -1415,9 +1465,12 @@ export function createApp() {
       updatedAt: now,
     };
 
-    db.bookings.unshift(booking);
-    persistDb();
-    res.status(201).json({ booking });
+      db.bookings.unshift(booking);
+      persistDb();
+      return res.status(201).json({ booking });
+    } finally {
+      releaseSlot();
+    }
   });
 
   app.post('/api/bookings/:id/quotation', requireAuth, (req: AuthedRequest, res) => {
