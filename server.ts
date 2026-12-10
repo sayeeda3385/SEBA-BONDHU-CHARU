@@ -255,7 +255,7 @@ export function createApp() {
   // AUTH ROUTES (STRICTLY NO OTP)
   // ---------------------------------------------------------------------------
   app.post('/api/auth/register', async (req, res) => {
-    const { fullName, phone, mobileNumbers, password, confirmPassword, role, locationId, acceptedTerms } = req.body || {};
+    const { fullName, phone, mobileNumbers, profileImageUrl, shopName, shopType, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, detailedAddress, mapLat, mapLng, mapLocationPrecision, startingWage, categoryIds, skills, experienceYears, bioBn, serviceMode, maxTravelRadiusKm, travelFeeBase, openingHours, acceptedTerms } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।' });
@@ -277,6 +277,16 @@ export function createApp() {
     // Never allow self-registering as admin or super_admin
     const allowedSelfRoles: UserRole[] = ['customer', 'provider', 'shop_owner'];
     const requestedRole: UserRole = allowedSelfRoles.includes(role) ? role : 'customer';
+    if (requestedRole === 'shop_owner' && (typeof shopName !== 'string' || shopName.trim().length < 2)) {
+      return res.status(400).json({ error: 'দোকান / প্রতিষ্ঠানের নাম কমপক্ষে ২ অক্ষরে লিখুন।' });
+    }
+    const parsedMapLat = mapLat === null || mapLat === undefined || mapLat === '' ? null : Number(mapLat);
+    const parsedMapLng = mapLng === null || mapLng === undefined || mapLng === '' ? null : Number(mapLng);
+    if ((parsedMapLat === null) !== (parsedMapLng === null) || (parsedMapLat !== null && (!Number.isFinite(parsedMapLat) || !Number.isFinite(parsedMapLng) || parsedMapLat < 20.5 || parsedMapLat > 26.8 || parsedMapLng! < 88 || parsedMapLng! > 93))) {
+      return res.status(400).json({ error: 'সঠিক Bangladesh Latitude ও Longitude দুটোই দিন।' });
+    }
+    const parsedStartingWage = startingWage === null || startingWage === undefined || startingWage === '' ? null : Number(startingWage);
+    if (parsedStartingWage !== null && (!Number.isFinite(parsedStartingWage) || parsedStartingWage < 0)) return res.status(400).json({ error: 'শুরুর মূল্য / মজুরি শূন্য বা তার বেশি হতে হবে।' });
 
     const db = getDb();
     if (mobileNumbers !== undefined && (!Array.isArray(mobileNumbers) || mobileNumbers.length > 4)) {
@@ -295,6 +305,20 @@ export function createApp() {
       const usedByProvider = db.providers.some((p) => p.phoneNormalized === value || (p.additionalPhones || []).includes(value));
       if (usedByUser || usedByProvider) return res.status(409).json({ error: 'এই বিকল্প মোবাইল নম্বরটি অন্য অ্যাকাউন্টে ব্যবহৃত হচ্ছে।' });
       normalizedAdditionalPhones.push(value);
+    }
+    const normalizedCategoryIds = Array.isArray(categoryIds)
+      ? [...new Set(categoryIds.filter((id): id is string => typeof id === 'string' && db.categories.some((category) => category.id === id && category.status === 'active')))]
+      : [];
+    const validServiceModes: ServiceLocationType[] = ['home', 'shop', 'both'];
+    if ((requestedRole === 'provider' || requestedRole === 'shop_owner') && !validServiceModes.includes(serviceMode)) {
+      return res.status(400).json({ error: 'Home Service, Shop Service অথবা Both নির্বাচন করুন।' });
+    }
+    if ((requestedRole === 'provider' || requestedRole === 'shop_owner') && normalizedCategoryIds.length === 0) {
+      return res.status(400).json({ error: 'কমপক্ষে একটি সক্রিয় সেবা ক্যাটাগরি নির্বাচন করুন।' });
+    }
+    const selectedCategories = db.categories.filter((category) => normalizedCategoryIds.includes(category.id));
+    if ((requestedRole === 'provider' || requestedRole === 'shop_owner') && selectedCategories.some((category) => Array.isArray(category.allowedServiceModes) && category.allowedServiceModes.length > 0 && !category.allowedServiceModes.includes(serviceMode))) {
+      return res.status(400).json({ error: 'নির্বাচিত ক্যাটাগরির জন্য এই সেবার স্থান অনুমোদিত নয়। ক্যাটাগরি অনুযায়ী সেবা-ধরন নির্বাচন করুন।' });
     }
     const requestedLocationId = typeof locationId === 'string' && locationId.trim() ? locationId.trim() : null;
     const registrationLocation = requestedLocationId
@@ -327,16 +351,37 @@ export function createApp() {
 
     const now = new Date().toISOString();
     const newUserId = `usr-${crypto.randomUUID().slice(0, 8)}`;
+    const safeProfileImage = typeof profileImageUrl === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl) && profileImageUrl.length <= 950_000 ? profileImageUrl : undefined;
     const userRecord = {
       id: newUserId,
       fullName: fullName.trim(),
       phoneNormalized: phoneRes.normalized,
       mobileNumbers: normalizedAdditionalPhones,
+      profileImageUrl: safeProfileImage,
+      shopName: requestedRole === 'shop_owner' ? String(shopName).trim().slice(0, 120) : undefined,
+      shopType: requestedRole === 'shop_owner' && typeof shopType === 'string' ? shopType.trim().slice(0, 120) : undefined,
       passwordHash: hashPassword(password),
       role: requestedRole,
       phoneVerificationStatus: 'unverified' as const,
       accountStatus: 'active' as const,
       locationId: requestedLocationId,
+      divisionId: typeof divisionId === 'string' ? divisionId : null,
+      districtId: typeof districtId === 'string' ? districtId : null,
+      upazilaId: typeof upazilaId === 'string' ? upazilaId : null,
+      policeStationId: typeof policeStationId === 'string' ? policeStationId : null,
+      policeStationName: typeof policeStationName === 'string' ? policeStationName.trim().slice(0, 120) : '',
+      municipalityId: typeof municipalityId === 'string' ? municipalityId : null,
+      cityCorporationId: typeof cityCorporationId === 'string' ? cityCorporationId : null,
+      unionOrAreaId: typeof unionOrAreaId === 'string' ? unionOrAreaId : null,
+      wardId: typeof wardId === 'string' ? wardId : null,
+      wardName: typeof wardName === 'string' ? wardName.trim().slice(0, 80) : '',
+      localAreaName: typeof localAreaName === 'string' ? localAreaName.trim().slice(0, 160) : '',
+      villageName: typeof villageName === 'string' ? villageName.trim().slice(0, 160) : '',
+      stationName: typeof stationName === 'string' ? stationName.trim().slice(0, 120) : '',
+      detailedAddress: typeof detailedAddress === 'string' ? detailedAddress.trim().slice(0, 500) : '',
+      mapLat: parsedMapLat,
+      mapLng: parsedMapLng,
+      startingWage: parsedStartingWage,
       createdAt: now,
       updatedAt: now,
     };
@@ -381,36 +426,39 @@ export function createApp() {
         id: `prv-${crypto.randomUUID()}`,
         userId: newUserId,
         entityKind: requestedRole === 'shop_owner' ? 'shop' : 'worker',
-        displayName: userRecord.fullName,
-        shopName: requestedRole === 'shop_owner' ? userRecord.fullName : undefined,
+        displayName: requestedRole === 'shop_owner' ? String(shopName).trim().slice(0, 120) : userRecord.fullName,
+        profileImageUrl: safeProfileImage,
+        shopName: requestedRole === 'shop_owner' ? String(shopName).trim().slice(0, 120) : undefined,
+        shopType: requestedRole === 'shop_owner' && typeof shopType === 'string' ? shopType.trim().slice(0, 120) : undefined,
+        ownerName: requestedRole === 'shop_owner' ? userRecord.fullName : undefined,
         phoneNormalized: userRecord.phoneNormalized,
         additionalPhones: normalizedAdditionalPhones,
-        bioBn: 'নতুন নিবন্ধিত প্রোভাইডার প্রোফাইল — অনুগ্রহ করে দক্ষতা ও সেবার এলাকা আপডেট করুন।',
+        bioBn: typeof bioBn === 'string' && bioBn.trim() ? bioBn.trim().slice(0, 1000) : 'নতুন নিবন্ধিত প্রোভাইডার প্রোফাইল।',
         bioEn: 'Newly registered provider profile.',
-        categoryIds: ['cat-other'],
-        skills: [],
-        experienceYears: 1,
-        serviceMode: requestedRole === 'shop_owner' ? 'shop' : 'home',
-        divisionId: loc.divisionId || '',
-        districtId: loc.districtId || '',
-        upazilaId: loc?.upazilaId || null,
-        policeStationId: loc?.type === 'police_station' ? loc.id : null,
-        unionOrAreaId: loc?.type === 'union' ? loc.id : null,
-        addressBn: loc.nameBn,
+        categoryIds: normalizedCategoryIds,
+        skills: Array.isArray(skills) ? skills.filter((value): value is string => typeof value === 'string' && value.trim().length > 0).slice(0, 30).map((value) => value.trim().slice(0, 80)) : [],
+        experienceYears: Number.isFinite(Number(experienceYears)) ? Math.max(0, Math.min(60, Number(experienceYears))) : 0,
+        serviceMode: serviceMode as ServiceLocationType,
+        divisionId: userRecord.divisionId || loc.divisionId || '',
+        districtId: userRecord.districtId || loc.districtId || '',
+        upazilaId: userRecord.upazilaId || loc.upazilaId || null,
+        policeStationId: userRecord.policeStationId || (loc.type === 'police_station' ? loc.id : null),
+        unionOrAreaId: userRecord.unionOrAreaId || (['union', 'municipality', 'ward', 'city_corporation'].includes(loc.type) ? loc.id : null),
+        addressBn: [userRecord.villageName, userRecord.localAreaName, userRecord.wardName, userRecord.stationName, userRecord.policeStationName, userRecord.detailedAddress, loc.nameBn].filter(Boolean).join(', '),
         addressEn: loc.nameEn,
-        lat: Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0) ? loc.lat : Number.NaN,
-        lng: Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0) ? loc.lng : Number.NaN,
-        coordinateAccuracy:
-          Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0)
-            ? 'area'
-            : 'unknown',
+        lat: parsedMapLat !== null ? parsedMapLat : Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0) ? loc.lat : Number.NaN,
+        lng: parsedMapLng !== null ? parsedMapLng : Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0) ? loc.lng : Number.NaN,
+        coordinateAccuracy: parsedMapLat !== null ? (mapLocationPrecision === 'exact' ? 'gps' : 'area') : Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0) ? 'area' : 'unknown',
+        mapLocationPrecision: parsedMapLat !== null ? (mapLocationPrecision === 'exact' ? 'exact' : 'area') : undefined,
         serviceAreaIds: [loc.id],
-        maxTravelRadiusKm: requestedRole === 'shop_owner' ? 0 : 10,
-        travelFeeBase: requestedRole === 'shop_owner' ? 0 : 100,
+        maxTravelRadiusKm: serviceMode === 'shop' ? 0 : Math.max(0, Math.min(200, Number(maxTravelRadiusKm) || 10)),
+        travelFeeBase: Math.max(0, Number(travelFeeBase) || 0),
         travelFeePolicy: 'আলোচনা সাপেক্ষে',
-        baseRate: 400,
+        baseRate: parsedStartingWage ?? 0,
         quotationPolicy: 'কাজের ধরন অনুযায়ী কোটেশন',
-        openingHours: 'সকাল ৯:০০ – রাত ৮:০০',
+        openingHours: typeof openingHours === 'string' && openingHours.trim() ? openingHours.trim().slice(0, 200) : 'সময় আলোচনা সাপেক্ষে',
+        branches: requestedRole === 'shop_owner' ? [{ id: `br-${crypto.randomUUID().slice(0, 8)}`, name: String(shopName).trim().slice(0, 120), address: [userRecord.detailedAddress, loc.nameBn].filter(Boolean).join(', '), locationId: loc.id, openingHours: typeof openingHours === 'string' ? openingHours.trim().slice(0, 200) : '', lat: parsedMapLat ?? (Number.isFinite(loc.lat) && loc.lat !== 0 ? loc.lat : Number.NaN), lng: parsedMapLng ?? (Number.isFinite(loc.lng) && loc.lng !== 0 ? loc.lng : Number.NaN) }] : undefined,
+        staffNames: [],
         appointmentRequired: false,
         availableNow: true,
         workingDays: ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu'],
