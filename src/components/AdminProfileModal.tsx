@@ -41,8 +41,8 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
   const [providerTravelFee, setProviderTravelFee] = useState(String(provider?.travelFeeBase || 0));
   const [providerRadius, setProviderRadius] = useState(String(provider?.maxTravelRadiusKm || 0));
   const [providerHours, setProviderHours] = useState(provider?.openingHours || '');
-  const [providerLat, setProviderLat] = useState(String(provider?.lat ?? ''));
-  const [providerLng, setProviderLng] = useState(String(provider?.lng ?? ''));
+  const [providerLat, setProviderLat] = useState(provider?.coordinateAccuracy === 'gps' ? String(provider.lat) : '');
+  const [providerLng, setProviderLng] = useState(provider?.coordinateAccuracy === 'gps' ? String(provider.lng) : '');
   const [providerAvailable, setProviderAvailable] = useState(Boolean(provider?.availableNow));
   const [savingProvider, setSavingProvider] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -71,8 +71,8 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
     setProviderTravelFee(String(provider?.travelFeeBase || 0));
     setProviderRadius(String(provider?.maxTravelRadiusKm || 0));
     setProviderHours(provider?.openingHours || '');
-    setProviderLat(String(provider?.lat ?? ''));
-    setProviderLng(String(provider?.lng ?? ''));
+    setProviderLat(provider?.coordinateAccuracy === 'gps' ? String(provider.lat) : '');
+    setProviderLng(provider?.coordinateAccuracy === 'gps' ? String(provider.lng) : '');
     setProviderAvailable(Boolean(provider?.availableNow));
     setEditingProvider(false);
     setSaveError('');
@@ -121,7 +121,7 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
         experienceYears: Number(providerExperience) || 0, baseRate: Number(providerRate) || 0,
         travelFeeBase: Number(providerTravelFee) || 0, maxTravelRadiusKm: Number(providerRadius) || 0,
         openingHours: providerHours, availableNow: providerAvailable,
-        ...(lat !== undefined && lng !== undefined ? { lat, lng } : {}),
+        ...(lat !== undefined && lng !== undefined ? { lat, lng, clearCoordinates: false } : { clearCoordinates: true }),
       });
       setEditingProvider(false); setSaveNotice('সেবা প্রদানকারীর তথ্য সংরক্ষণ হয়েছে।'); onProviderUpdated?.();
     } catch (error) { setSaveError(error instanceof Error ? error.message : 'সেবা প্রোফাইল সংরক্ষণ করা যায়নি।'); }
