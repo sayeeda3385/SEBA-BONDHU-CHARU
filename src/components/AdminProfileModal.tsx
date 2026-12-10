@@ -23,6 +23,7 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
   const [editMobileNumbers, setEditMobileNumbers] = useState<string[]>([...(user?.mobileNumbers || []), '', '', '', ''].slice(0, 4));
   const [editEmail, setEditEmail] = useState(user?.email || '');
   const [editProfileImageUrl, setEditProfileImageUrl] = useState(user?.profileImageUrl || '');
+  const [editDetails, setEditDetails] = useState({ shopName:user?.shopName||'', shopType:user?.shopType||'', detailedAddress:user?.detailedAddress||'', divisionId:user?.divisionId||'', districtId:user?.districtId||'', upazilaId:user?.upazilaId||'', policeStationId:user?.policeStationId||'', policeStationName:user?.policeStationName||'', municipalityId:user?.municipalityId||'', cityCorporationId:user?.cityCorporationId||'', unionOrAreaId:user?.unionOrAreaId||'', wardId:user?.wardId||'', wardName:user?.wardName||'', localAreaName:user?.localAreaName||'', villageName:user?.villageName||'', stationName:user?.stationName||'', startingWage:String(user?.startingWage ?? ''), mapLat:String(user?.mapLat ?? ''), mapLng:String(user?.mapLng ?? '') });
   const [savingUser, setSavingUser] = useState(false);
   const [editingProvider, setEditingProvider] = useState(false);
   const [providerName, setProviderName] = useState(provider?.displayName || '');
@@ -54,6 +55,7 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
     setEditMobileNumbers([...(user?.mobileNumbers || []), '', '', '', ''].slice(0, 4));
     setEditEmail(user?.email || '');
     setEditProfileImageUrl(user?.profileImageUrl || '');
+    setEditDetails({ shopName:user?.shopName||'', shopType:user?.shopType||'', detailedAddress:user?.detailedAddress||'', divisionId:user?.divisionId||'', districtId:user?.districtId||'', upazilaId:user?.upazilaId||'', policeStationId:user?.policeStationId||'', policeStationName:user?.policeStationName||'', municipalityId:user?.municipalityId||'', cityCorporationId:user?.cityCorporationId||'', unionOrAreaId:user?.unionOrAreaId||'', wardId:user?.wardId||'', wardName:user?.wardName||'', localAreaName:user?.localAreaName||'', villageName:user?.villageName||'', stationName:user?.stationName||'', startingWage:String(user?.startingWage ?? ''), mapLat:String(user?.mapLat ?? ''), mapLng:String(user?.mapLng ?? '') });
     setEditingUser(false);
     setProviderName(provider?.displayName || '');
     setProviderOwner(provider?.ownerName || '');
@@ -92,6 +94,10 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
         mobileNumbers: editMobileNumbers.map((value) => value.trim()).filter(Boolean),
         email: editEmail.trim() || undefined,
         profileImageUrl: editProfileImageUrl,
+        ...editDetails,
+        startingWage: editDetails.startingWage === '' ? null : Number(editDetails.startingWage),
+        mapLat: editDetails.mapLat === '' ? null : Number(editDetails.mapLat),
+        mapLng: editDetails.mapLng === '' ? null : Number(editDetails.mapLng),
       });
       onUserUpdated(result.user);
       setEditingUser(false);
@@ -183,6 +189,17 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
                   <label className="grid gap-1 text-xs text-[#BBD6CB]">ইমেইল (ঐচ্ছিক)
                     <input type="email" value={editEmail} onChange={(event) => setEditEmail(event.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
                   </label>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {([
+                      ['দোকান / প্রতিষ্ঠানের নাম','shopName'],['প্রতিষ্ঠানের ধরন','shopType'],
+                      ['বিভাগ ID','divisionId'],['জেলা ID','districtId'],['উপজেলা ID','upazilaId'],['পুলিশ থানা ID','policeStationId'],
+                      ['পুলিশ থানার নাম','policeStationName'],['পৌরসভা ID','municipalityId'],['সিটি কর্পোরেশন ID','cityCorporationId'],
+                      ['ইউনিয়ন / এলাকা ID','unionOrAreaId'],['ওয়ার্ড ID','wardId'],['ওয়ার্ডের নাম','wardName'],
+                      ['গ্রাম / এলাকা','villageName'],['মহল্লা / পাড়া','localAreaName'],['স্টেশন / বাজার','stationName'],
+                      ['বিস্তারিত ঠিকানা','detailedAddress'],['শুরুর মজুরি (৳)','startingWage'],['GPS Latitude','mapLat'],['GPS Longitude','mapLng']
+                    ] as const).map(([label,key]) => <label key={key} className="grid gap-1 text-xs text-[#BBD6CB]">{label}<input type={key==='startingWage'||key==='mapLat'||key==='mapLng'?'number':'text'} step={key==='mapLat'||key==='mapLng'?'any':undefined} value={editDetails[key]} onChange={event=>setEditDetails(old=>({...old,[key]:event.target.value}))} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label>)}
+                  </div>
+                  <p className="text-[11px] text-[#8BB3A3]">GPS অনিশ্চিত হলে Latitude ও Longitude দুটিই খালি রাখুন। 0,0 গ্রহণ করা হবে না।</p>
                   {saveError && <p role="alert" className="text-xs text-rose-300">{saveError}</p>}
                   <div className="flex flex-wrap gap-2">
                     <button disabled={savingUser} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#7DE0C1] px-4 text-xs font-bold text-[#05241B] disabled:opacity-60"><Save className="h-4 w-4" />{savingUser ? 'সংরক্ষণ হচ্ছে…' : 'পরিবর্তন সংরক্ষণ'}</button>
