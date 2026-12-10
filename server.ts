@@ -35,6 +35,7 @@ import type {
   UserRole,
 } from './src/lib/types';
 import { runGroundedAiAssistant } from './src/server/gemini';
+import { isProtectedProviderId } from './src/server/protectedRecords';
 import {
   appendAuditLog,
   checkLoginRateLimit,
@@ -1327,6 +1328,12 @@ export function createApp() {
     if (idx === -1) return res.status(404).json({ error: 'Provider not found.' });
     const provider = db.providers[idx];
     const auth = req.authUser!;
+    const isCanonicalPreview =
+      process.env.RENDER_SERVICE_NAME === 'seba-bondhu-charu-preview' ||
+      process.env.RENDER_GIT_BRANCH === 'preview/verified-foundation';
+    if (isCanonicalPreview && isProtectedProviderId(provider.id)) {
+      return res.status(409).json({ error: 'এই Preview-তে সংরক্ষিত baseline প্রোফাইল স্থায়ীভাবে মুছে ফেলা যাবে না। প্রয়োজন হলে Archive/Review workflow ব্যবহার করুন।' });
+    }
     const canDelete =
       provider.userId === auth.userId ||
       provider.submittedByUserId === auth.userId ||
