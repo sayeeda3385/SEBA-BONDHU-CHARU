@@ -141,6 +141,8 @@ export function AdminDashboard({
   const [wrkName, setWrkName] = useState('');
   const [wrkPhone, setWrkPhone] = useState('');
   const [wrkOwnerName, setWrkOwnerName] = useState('');
+  const [wrkShopType, setWrkShopType] = useState('');
+  const [wrkRadius, setWrkRadius] = useState('12');
   const [wrkExtraPhonesText, setWrkExtraPhonesText] = useState('');
   const [wrkInitialPassword, setWrkInitialPassword] = useState('');
   const [wrkProfileImage, setWrkProfileImage] = useState('');
@@ -346,6 +348,7 @@ export function AdminDashboard({
         entityKind: wrkKind,
         displayName: wrkName,
         ownerName: wrkKind === 'shop' ? wrkOwnerName.trim() : undefined,
+        shopType: wrkKind === 'shop' ? wrkShopType.trim() : undefined,
         phone: wrkPhone,
         phoneNumbers,
         initialPassword: wrkInitialPassword || undefined,
@@ -360,6 +363,7 @@ export function AdminDashboard({
         addressBn: fullAddress,
         baseRate: Number(wrkRate) || 0,
         travelFeeBase: wrkMode === 'shop' ? 0 : Number(wrkTravel) || 0,
+        maxTravelRadiusKm: wrkMode === 'shop' ? 0 : Number(wrkRadius) || 0,
         skills: wrkSkills.split(/[,;\\n]+/).map((value) => value.trim()).filter(Boolean),
         experienceYears: Number(wrkExperienceYears) || 0,
         bioBn: wrkBio.trim(),
@@ -368,6 +372,8 @@ export function AdminDashboard({
       setWrkName('');
       setWrkPhone('');
       setWrkOwnerName('');
+      setWrkShopType('');
+      setWrkRadius('12');
       setWrkExtraPhonesText('');
       setWrkInitialPassword('');
       setWrkProfileImage('');
@@ -786,7 +792,7 @@ export function AdminDashboard({
               className={`${inputClass} font-mono-tabular`}
             />
             <textarea rows={2} value={wrkExtraPhonesText} onChange={(e) => setWrkExtraPhonesText(e.target.value)} placeholder="বিকল্প মোবাইল নম্বর (সর্বোচ্চ ৪টি; কমা বা নতুন লাইনে আলাদা করুন)" className={inputClass} />
-            {wrkKind === 'shop' && <input required minLength={2} value={wrkOwnerName} onChange={(e) => setWrkOwnerName(e.target.value)} placeholder="দোকানের মালিকের পূর্ণ নাম *" className={inputClass} />}
+            {wrkKind === 'shop' && <><input required minLength={2} value={wrkOwnerName} onChange={(e) => setWrkOwnerName(e.target.value)} placeholder="দোকানের মালিকের পূর্ণ নাম *" className={inputClass} /><input value={wrkShopType} onChange={(e) => setWrkShopType(e.target.value)} placeholder="দোকানের ধরন / ব্যবসার বিভাগ" className={inputClass} /></>}
             <ProfileImagePicker value={wrkProfileImage} onChange={setWrkProfileImage} label="কর্মী / দোকানের প্রোফাইল ছবি" />
             <input type="password" minLength={6} value={wrkInitialPassword} onChange={(e) => setWrkInitialPassword(e.target.value)} placeholder="নতুন অ্যাকাউন্টের প্রাথমিক পাসওয়ার্ড (বিদ্যমান অ্যাকাউন্ট হলে লাগবে না)" className={inputClass} />
             <select
@@ -842,6 +848,7 @@ export function AdminDashboard({
                 placeholder="যাতায়াত ফি ৳"
                 className={`${inputClass} font-mono-tabular`}
               />
+              <input type="number" min="0" max="200" value={wrkRadius} onChange={(e) => setWrkRadius(e.target.value)} placeholder="সেবা দূরত্ব কিমি" className={inputClass} />
             </div>
             <button
               type="submit"
