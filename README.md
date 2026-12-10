@@ -19,7 +19,7 @@
 > Android-first Local Service Marketplace  
 > Project Version: 1.0  
 > Requirements Version: Master Requirements v1.0  
-> Project Status: Planning / Development Preparation
+> Project Status: Preview Deployment / Verification In Progress (2026-12-10)
 
 ---
 
@@ -1710,27 +1710,32 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 
 ## ৩৩. Canonical Active Render Service & Development Target
 
-**এই প্রকল্পের বর্তমান ও একমাত্র নির্ধারিত কাজের Render Web Service:**
+**বর্তমান যাচাইকৃত Development Target হলো Preview Service; এটি Production নয়।**
 
-- **Live Service URL:** https://seba-bondhu-charu.onrender.com/
-- **Render Dashboard:** https://dashboard.render.com/web/srv-dcc0n7bm8hqs73bghgb0
-- **Render Service ID:** `srv-dcc0n7bm8hqs73bghgb0`
-- **Render Workspace:** Masud's workspace (`tea-dcc0lns9v7es73cpdug0`)
-- **Connected GitHub Repository:** `sayeeda3385/---SEBA-BONDHU-CHARU-`
-- **Connected Branch:** `phase-0-1-preview-foundation`
-- **Runtime / Build / Start:** Node; `bun install --frozen-lockfile && bun run build`; `bun run start`
+- **Preview Service:** `seba-bondhu-charu-preview`
+- **Preview URL:** https://seba-bondhu-charu-preview-ncah.onrender.com
+- **Render Dashboard:** https://dashboard.render.com/web/srv-dccqns0n74is738g0lsg
+- **Render Service ID:** `srv-dccqns0n74is738g0lsg`
+- **Render Workspace ID:** `tea-dcc0lns9v7es73cpdug0`
+- **GitHub Repository:** `sayeeda3385/SEBA-BONDHU-CHARU`
+- **Connected Branch:** `preview/verified-foundation`
+- **Runtime / Build / Start:** Node; `npm install && npm run build`; `npm start`
 - **Auto Deploy:** Enabled (commit-triggered)
-- **Region:** Oregon
+- **Region / Plan:** Singapore / Free
+- **Latest verified Preview commit:** `1548021637e89aeb2031d21a7c1b70ac688b7609`
+- **Latest verified Render deploy:** `dep-dcd568a9lscs73dgi5e0` (Live)
+- **Latest Preview CI:** GitHub Actions run `48495040649` (TypeScript, unit tests and production build passed)
+- **Database:** Neon PostgreSQL Preview, database `seba_bondhu_preview`; runtime log confirmed state loaded and server started.
 
 ### বাধ্যতামূলক Development & Change-Control Rules
 
-1. এখন থেকে SEBA BONDHU CHARU-এর সব Code Change, Bug Fix, Feature, Documentation, Build/Deploy Check, Runtime Test ও পরবর্তী Development এই নির্ধারিত Render Service এবং এর সঙ্গে সংযুক্ত Repository/Branch লক্ষ্য করে করতে হবে।
-2. উপরের URL ও Service ID-ই বর্তমান কাজের জন্য Canonical Render Target। পুরোনো Billing-Suspended Preview Service `srv-dc5q46mi0phs73en1sj0` পরিত্যক্ত/অব্যবহৃত; সেটিকে আর Development বা Deployment Target হিসেবে ব্যবহার করা যাবে না।
-3. নতুন নির্ধারিত Service-এর Branch হলো `phase-0-1-preview-foundation`; কোনো কাজ অন্য Branch-এ করে ফেলে রাখা যাবে না। প্রয়োজন হলে পরিবর্তন নিরাপদে এই সংযুক্ত Branch-এ আনতে হবে; অপ্রয়োজনীয় Branch Merge নিষিদ্ধ।
-4. এই Service-এ কাজ করার অর্থ Database Reset, Seed, Replace, Migration বা Data Delete করার অনুমতি নয়। বিদ্যমান Neon Database ও ব্যবহারকারীর তথ্য অক্ষত রাখতে হবে। Database Target নিশ্চিত না করে কোনো migration বা destructive operation করা যাবে না।
-5. বিদ্যমান ২৭টি ব্যবহারকারী-যুক্ত Category এবং ২৭টি Provider/Shop Profile-সহ সব বিদ্যমান User/Provider/Shop/Booking/Review/Location Data সংরক্ষণ করতে হবে। কোনো Deploy, Branch Update বা Migration-এর কারণে এগুলো Delete, Duplicate বা অনিচ্ছাকৃতভাবে পরিবর্তন করা যাবে না।
-6. Production/Live Service-এ পরিবর্তনের আগে সংশ্লিষ্ট Commit, Build, Environment Configuration (Secret Value প্রকাশ না করে), Database Target, Backup ও Rollback Plan যাচাই করতে হবে। এই Master README-তে Service-টিকে বর্তমান কাজের Target হিসেবে নির্ধারণ করা হয়েছে; এটি আলাদা করে কোনো Data Reset বা Production Database পরিবর্তনের অনুমোদন নয়।
-7. Render Dashboard-এ Service Status, Deployment Commit SHA ও Build Result যাচাই না করে কোনো পরিবর্তন Live হয়েছে বলে দাবি করা যাবে না। Build Success একা Runtime বা Feature Test PASS হওয়ার প্রমাণ নয়।
-8. PRINT CHARU-এর Repository, Database ও Deployment সম্পূর্ণ পৃথক থাকবে; SEBA BONDHU CHARU-এর কাজের জন্য সেগুলো স্পর্শ করা যাবে না।
+1. সব পরবর্তী Code Change, Bug Fix, Documentation, Build/Deploy Check ও Runtime Test শুধু উপরের Preview Service এবং `preview/verified-foundation` Branch-এ করতে হবে।
+2. পুরোনো URL `https://seba-bondhu-charu.onrender.com/`, Service ID `srv-dcc0n7bm8hqs73bghgb0` এবং পুরোনো Repository `sayeeda3385/---SEBA-BONDHU-CHARU-`-কে এই বর্তমান Preview Target হিসেবে ব্যবহার করা যাবে না। এগুলোকে বর্তমান Preview Service-এর পরিচয় ধরে নেওয়া যাবে না।
+3. `main` এবং `legacy/branches/*` / `legacy/pull-requests/*` archival refs অযথা পরিবর্তন বা merge করা যাবে না। প্রয়োজনীয় নির্দিষ্ট পরিবর্তন ছাড়া branch merge নিষিদ্ধ।
+4. Preview কাজের অর্থ Database Reset, Seed, Replace, Migration বা Data Delete করার অনুমতি নয়। বিদ্যমান Neon Database ও ব্যবহারকারীর তথ্য অক্ষত রাখতে হবে; কোনো migration-এর আগে যাচাইকৃত backup ও rollback plan বাধ্যতামূলক।
+5. ২৭টি ব্যবহারকারী-যুক্ত Category এবং ২৭টি Provider/Shop Profile-সহ বিদ্যমান সব User/Provider/Shop/Booking/Review/Location Data সংরক্ষণ করতে হবে। কোনো Deploy বা Branch Update-এর কারণে এগুলো Delete, Duplicate বা অনিচ্ছাকৃতভাবে পরিবর্তন করা যাবে না।
+6. ৮৬টি অনুপস্থিত Provider Profile পুনরুদ্ধার করার প্রয়োজন নেই; সেগুলো Restore/Import করা যাবে না।
+7. Build Success একা Runtime বা Feature Test PASS-এর প্রমাণ নয়। Login, Registration, Nearby Search, Booking, Profile Edit, Review Inbox, persistence, role isolation এবং Android camera/file-picker workflow-এর বাস্তব Preview পরীক্ষা আলাদাভাবে করতে হবে।
+8. Production/Live Service, Production Database, DNS, Secrets বা PRINT CHARU-এর Repository/Database/Deployment-এ কোনো পরিবর্তন করা যাবে না; আলাদা স্পষ্ট অনুমোদন ছাড়া Production Publish নয়।
 
-**Source of Truth:** এই Service/Branch Target-সংক্রান্ত নির্দেশনা পরবর্তী সব Development, AI Coding Agent, Developer, README Update ও Deployment Checklist-এর জন্য বাধ্যতামূলক।
+**Source of Truth:** এই Section 33-এর Preview Service/Branch Target-সংক্রান্ত তথ্যই বর্তমান। উপরের পুরোনো service/branch-সংক্রান্ত dated notes-গুলো ঐতিহাসিক তথ্য; বর্তমান deployment target হিসেবে ব্যবহার করা যাবে না।
