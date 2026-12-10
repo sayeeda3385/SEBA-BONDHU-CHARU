@@ -2461,53 +2461,74 @@ export function createApp() {
   // Admin Worker / Shop Creation (with phone deduplication)
   app.post('/api/admin/workers', requireAdmin, async (req: AuthedRequest, res) => {
     const {
-      entityKind,
-      displayName,
-      phone,
-      initialPassword,
-      categoryIds,
-      serviceMode,
-      locationId,
-      addressBn,
-      baseRate,
-      travelFeeBase,
-      openingHours,
+      entityKind, displayName, ownerName, phone, phoneNumbers, initialPassword,
+      profileImageUrl, categoryIds, serviceMode, locationId, addressBn,
+      divisionId, districtId, upazilaId, policeStationId, policeStationName,
+      municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName,
+      localAreaName, villageName, stationName, mapLat, mapLng,
+      mapLocationPrecision, baseRate, travelFeeBase, skills, experienceYears,
+      bioBn, maxTravelRadiusKm, openingHours,
     } = req.body || {};
 
+    if (!['worker', 'shop'].includes(entityKind)) return res.status(400).json({ error: 'কর্মী বা দোকানের ধরন নির্বাচন করুন।' });
+    if (!displayName || String(displayName).trim().length < 2) return res.status(400).json({ error: 'নাম লিখুন।' });
+    if (entityKind === 'shop' && (typeof ownerName !== 'string' || ownerName.trim().length < 2)) return res.status(400).json({ error: 'দোকানের মালিকের পূর্ণ নাম লিখুন।' });
     const phoneRes = normalizeBdPhone(String(phone || ''));
-    if (!phoneRes.valid || !phoneRes.normalized) {
-      return res.status(400).json({ error: phoneRes.error });
-    }
-    if (!displayName || String(displayName).trim().length < 2) {
-      return res.status(400).json({ error: 'নাম লিখুন।' });
-    }
+    if (!phoneRes.valid || !phoneRes.normalized) return res.status(400).json({ error: phoneRes.error });
 
+    const rawPhones = phoneNumbers === undefined ? [String(phone)] : phoneNumbers;
+    if (!Array.isArray(rawPhones) || rawPhones.length > 5) return res.status(400).json({ error: 'মূল নম্বরসহ সর্বোচ্চ ৫টি মোবাইল নম্বর দেওয়া যাবে।' });
+    const normalizedPhones: string[] = [];
+    for (const raw of [String(phone), ...rawPhones]) {
+      const parsed = normalizeBdPhone(String(raw || ''));
+      if (!parsed.valid || !parsed.normalized) return res.status(400).json({ error: parsed.error || 'মোবাইল নম্বর সঠিক নয়।' });
+      if (!normalizedPhones.includes(parsed.normalized)) normalizedPhones.push(parsed.normalized);
+    }
+    if (normalizedPhones.length > 5 || normalizedPhones[0] !== phoneRes.normalized) return res.status(400).json({ error: 'মূল নম্বরসহ সর্বোচ্চ ৫টি স্বতন্ত্র মোবাইল নম্বর দিন।' });
+    const additionalPhones = normalizedPhones.filter((value) => value !== phoneRes.normalized);
+
+    const parsedMapLat = mapLat === undefined || mapLat === null || mapLat === '' ? null : Number(mapLat);
+    const parsedMapLng = mapLng === undefined || mapLng === null || mapLng === '' ? null : Number(mapLng);
+    if ((parsedMapLat === null) !== (parsedMapLng === null) || (parsedMapLat !== null && (!Number.isFinite(parsedMapLat) || !Number.isFinite(parsedMapLng) || parsedMapLat < 20.5 || parsedMapLat > 26.8 || parsedMapLng! < 88 || parsedMapLng! > 93))) {
+      return res.status(400).json({ error: 'সঠিক বাংলাদেশি Latitude ও Longitude দুটোই দিন।' });
+    }
+    const safeProfileImage = typeof profileImageUrl === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl) && profileImageUrl.length <= 950_000 ? profileImageUrl : undefined;
     const db = getDb();
-    const loc = locationId ? db.locations.find((l) => l.id === locationId) || null : null;
-    if (!loc) {
-      return res.status(400).json({
-        error: 'নতুন কর্মী/দোকান যুক্ত করতে সঠিক সেবা-এলাকা নির্বাচন করুন। অনুমানভিত্তিক লোকেশন ব্যবহার করা হবে না।',
-      });
-    }
+    const loc = locationId ? db.locations.find((location) => location.id === locationId && location.status === 'active') || null : null;
+    if (!loc) return res.status(400).json({ error: 'নতুন কর্মী/দোকান যুক্ত করতে সঠিক সক্রিয় সেবা-এলাকা নির্বাচন করুন।' });
 
-    let user = db.users.find((u) => u.phoneNormalized === phoneRes.normalized);
-    let deduplicated = false;
+    const expectedRole: UserRole = entityKind === 'shop' ? 'shop_owner' : 'provider';
+    let user = db.users.find((item) => item.phoneNormalized === phoneRes.normalized || (item.mobileNumbers || []).includes(phoneRes.normalized!));
     const now = new Date().toISOString();
+    if (user && user.role !== expectedRole) return res.status(409).json({ error: 'এই নম্বরের অ্যাকাউন্টের ধরন ভিন্ন। আগে Admin User Management থেকে সঠিক Role নির্ধারণ করুন।' });
+
+    const existingProfile = db.providers.find((profile) =>
+      normalizedPhones.some((value) => profile.phoneNormalized === value || profile.altPhone === value || (profile.additionalPhones || []).includes(value))
+    );
+    if (existingProfile) return res.status(409).json({ error: 'এই নম্বরের সঙ্গে একটি Provider/Shop প্রোফাইল আগে থেকেই আছে। নতুন প্রোফাইল না বানিয়ে বিদ্যমান প্রোফাইল সম্পাদনা বা Claim Review ব্যবহার করুন।' });
+
+    for (const value of additionalPhones) {
+      const usedByOtherUser = db.users.some((item) => item.id !== user?.id && (item.phoneNormalized === value || (item.mobileNumbers || []).includes(value)));
+      const usedByOtherProvider = db.providers.some((item) => item.phoneNormalized === value || item.altPhone === value || (item.additionalPhones || []).includes(value));
+      if (usedByOtherUser || usedByOtherProvider) return res.status(409).json({ error: 'একটি বিকল্প মোবাইল নম্বর অন্য অ্যাকাউন্ট বা প্রোফাইলে ব্যবহৃত হচ্ছে।' });
+    }
 
     if (user) {
-      deduplicated = true;
+      const combined = [...new Set([...(user.mobileNumbers || []), ...additionalPhones])];
+      if (combined.length > 4) return res.status(409).json({ error: 'এই অ্যাকাউন্টে আগে থেকেই পাঁচটি মোবাইল নম্বর আছে; অতিরিক্ত নম্বর যোগ করা যাবে না।' });
+      user.mobileNumbers = combined;
+      user.updatedAt = now;
     } else {
-      if (typeof initialPassword !== 'string' || initialPassword.length < 6) {
-        return res.status(400).json({ error: 'নতুন কর্মী/দোকান অ্যাকাউন্টের প্রাথমিক পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' });
-      }
-      const pw = initialPassword;
+      if (typeof initialPassword !== 'string' || initialPassword.length < 6) return res.status(400).json({ error: 'নতুন কর্মী/দোকান অ্যাকাউন্টের প্রাথমিক পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' });
       user = {
         id: `usr-${crypto.randomUUID().slice(0, 8)}`,
-        fullName: String(displayName).trim(),
+        fullName: String(entityKind === 'shop' ? ownerName : displayName).trim(),
         phoneNormalized: phoneRes.normalized,
-        passwordHash: hashPassword(pw),
-        role: entityKind === 'shop' ? 'shop_owner' : 'provider',
-        phoneVerificationStatus: 'admin_verified',
+        mobileNumbers: additionalPhones,
+        profileImageUrl: safeProfileImage,
+        passwordHash: hashPassword(initialPassword),
+        role: expectedRole,
+        phoneVerificationStatus: 'unverified',
         accountStatus: 'active',
         locationId: locationId || null,
         mustChangePassword: true,
@@ -2517,47 +2538,56 @@ export function createApp() {
       db.users.push(user);
     }
 
+    const normalizedCategoryIds = Array.isArray(categoryIds)
+      ? [...new Set(categoryIds.filter((id): id is string => typeof id === 'string' && db.categories.some((category) => category.id === id && category.status === 'active')))]
+      : [];
+    const validMode: ServiceLocationType = serviceMode === 'home' || serviceMode === 'shop' || serviceMode === 'both' ? serviceMode : 'both';
+    const providerLat = parsedMapLat !== null ? parsedMapLat : Number.NaN;
+    const providerLng = parsedMapLng !== null ? parsedMapLng : Number.NaN;
     const newProvider: ProviderProfile = {
       id: `prv-${crypto.randomUUID()}`,
       userId: user.id,
       entityKind: entityKind === 'shop' ? 'shop' : 'worker',
       displayName: String(displayName).trim(),
       shopName: entityKind === 'shop' ? String(displayName).trim() : undefined,
+      ownerName: entityKind === 'shop' ? String(ownerName).trim() : undefined,
+      profileImageUrl: safeProfileImage,
       phoneNormalized: phoneRes.normalized,
-      bioBn: 'অ্যাডমিন দ্বারা নিবন্ধিত ও যাচাইকৃত প্রোফাইল।',
-      bioEn: 'Admin-created & verified local service profile.',
-      categoryIds: Array.isArray(categoryIds) && categoryIds.length > 0 ? categoryIds : ['cat-other'],
-      skills: [],
-      experienceYears: 3,
-      serviceMode: serviceMode === 'home' || serviceMode === 'shop' || serviceMode === 'both' ? serviceMode : 'both',
-      divisionId: loc?.divisionId || '',
-      districtId: loc?.districtId || '',
-      upazilaId: loc?.upazilaId || null,
-      policeStationId: loc?.type === 'police_station' ? loc.id : null,
-      unionOrAreaId: loc?.type === 'union' ? loc.id : null,
-      addressBn: String(addressBn || loc.nameBn),
+      additionalPhones,
+      bioBn: typeof bioBn === 'string' && bioBn.trim() ? bioBn.trim().slice(0, 1000) : 'অ্যাডমিন দ্বারা তৈরি প্রোফাইল।',
+      bioEn: 'Admin-created local service profile.',
+      categoryIds: normalizedCategoryIds.length ? normalizedCategoryIds : ['cat-other'],
+      skills: Array.isArray(skills) ? skills.filter((value): value is string => typeof value === 'string' && value.trim().length > 0).slice(0, 30).map((value) => value.trim().slice(0, 80)) : [],
+      experienceYears: Number.isFinite(Number(experienceYears)) ? Math.max(0, Math.min(60, Number(experienceYears))) : 0,
+      serviceMode: validMode,
+      divisionId: typeof divisionId === 'string' && divisionId ? divisionId : loc.divisionId || '',
+      districtId: typeof districtId === 'string' && districtId ? districtId : loc.districtId || '',
+      upazilaId: typeof upazilaId === 'string' && upazilaId ? upazilaId : loc.upazilaId || null,
+      policeStationId: typeof policeStationId === 'string' && policeStationId ? policeStationId : loc.type === 'police_station' ? loc.id : null,
+      unionOrAreaId: typeof unionOrAreaId === 'string' && unionOrAreaId ? unionOrAreaId : ['union', 'municipality', 'ward', 'city_corporation'].includes(loc.type) ? loc.id : null,
+      addressBn: String(addressBn || loc.nameBn).trim().slice(0, 500),
       addressEn: loc.nameEn,
-      lat: Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0) ? loc.lat : Number.NaN,
-      lng: Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0) ? loc.lng : Number.NaN,
-      coordinateAccuracy:
-        Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0)
-          ? 'area'
-          : 'unknown',
+      lat: providerLat,
+      lng: providerLng,
+      coordinateAccuracy: parsedMapLat !== null ? (mapLocationPrecision === 'exact' ? 'gps' : 'area') : 'unknown',
+      mapLocationPrecision: parsedMapLat !== null ? (mapLocationPrecision === 'exact' ? 'exact' : 'area') : undefined,
       serviceAreaIds: [loc.id],
-      maxTravelRadiusKm: serviceMode === 'shop' ? 0 : 12,
-      travelFeeBase: serviceMode === 'shop' ? 0 : Number(travelFeeBase) || 100,
-      travelFeePolicy: serviceMode === 'shop' ? 'দোকানে গিয়ে সেবা' : 'এলাকা অনুযায়ী যাতায়াত খরচ',
-      baseRate: Number(baseRate) || 400,
+      maxTravelRadiusKm: validMode === 'shop' ? 0 : Math.max(0, Math.min(200, Number(maxTravelRadiusKm) || 12)),
+      travelFeeBase: validMode === 'shop' ? 0 : Math.max(0, Number(travelFeeBase) || 0),
+      travelFeePolicy: validMode === 'shop' ? 'দোকানে গিয়ে সেবা' : 'এলাকা অনুযায়ী যাতায়াত খরচ',
+      baseRate: Math.max(0, Number(baseRate) || 0),
       quotationPolicy: 'কাজের পূর্বে কোটেশন প্রদান',
-      openingHours: String(openingHours || 'সকাল ৯:০০ – রাত ৯:০০'),
+      openingHours: String(openingHours || 'সময় আলোচনা সাপেক্ষে').trim().slice(0, 200),
       appointmentRequired: false,
       availableNow: true,
       workingDays: ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu'],
-      verificationStatus: 'verified',
+      verificationStatus: 'pending_review',
       source: 'admin_created',
       ratingAvg: 0,
       reviewCount: 0,
       completedJobs: 0,
+      branches: entityKind === 'shop' ? [{ id: `br-${crypto.randomUUID().slice(0, 8)}`, name: String(displayName).trim().slice(0, 120), address: String(addressBn || loc.nameBn).trim().slice(0, 500), locationId: loc.id, openingHours: String(openingHours || '').trim().slice(0, 200), lat: providerLat, lng: providerLng }] : undefined,
+      staffNames: [],
       createdAt: now,
       updatedAt: now,
     };
@@ -2570,13 +2600,14 @@ export function createApp() {
       action: 'ADMIN_CREATED_PROVIDER',
       entity: 'provider_profile',
       entityId: newProvider.id,
-      summary: `Created ${newProvider.entityKind} ${newProvider.displayName} (deduplicated=${deduplicated})`,
+      summary: `Created ${newProvider.entityKind} ${newProvider.displayName} (deduplicated=${Boolean(user && user.createdAt !== now)})`,
     });
 
     await flushPersistentStore();
-    res.status(201).json({ provider: newProvider, deduplicated });
+    res.status(201).json({ provider: newProvider, deduplicated: Boolean(user && user.createdAt !== now) });
   });
 
+  
   app.put('/api/admin/workers/:id', requireAdmin, async (req: AuthedRequest, res) => {
     const db=getDb(); const p=db.providers.find(x=>x.id===req.params.id); if(!p)return res.status(404).json({error:'Profile not found.'});
     const {displayName,phone,additionalPhones,categoryIds,serviceMode,locationId,addressBn,baseRate,travelFeeBase,openingHours,bioBn,experienceYears,skills,availableNow,maxTravelRadiusKm,lat,lng}=req.body||{};
