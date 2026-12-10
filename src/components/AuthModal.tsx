@@ -1,9 +1,10 @@
 import { KeyRound, Shield, ShieldCheck, UserPlus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api, setAuthSessionTokens } from '../lib/api';
-import type { LocationSearchResult, UserAccount, UserRole } from '../lib/types';
+import type { LocationSearchResult, ServiceCategory, ServiceLocationType, UserAccount, UserRole } from '../lib/types';
 import { PhonebookContactButton } from './PhonebookContactButton';
-import { AddressHierarchySelect } from './AddressHierarchySelect';
+import { ProfileImagePicker } from './ProfileImagePicker';
+import { RegistrationLocationSelector, type RegistrationAddressParts } from './RegistrationLocationSelector';
 
 export type AuthModalMode = 'login' | 'register' | 'creator' | 'recovery';
 
@@ -18,6 +19,23 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
   const [mode, setMode] = useState<AuthModalMode>(initialMode);
   const [phone, setPhone] = useState('');
   const [mobileNumbers, setMobileNumbers] = useState<string[]>(['', '', '', '']);
+  const [profileImageUrl, setProfileImageUrl] = useState('');
+  const [shopName, setShopName] = useState('');
+  const [shopType, setShopType] = useState('');
+  const [addressParts, setAddressParts] = useState<RegistrationAddressParts>({ divisionId: '', districtId: '', upazilaId: '', policeStationId: '', policeStationName: '', cityCorporationId: '', unionOrAreaId: '', municipalityId: '', wardId: '', wardName: '', localAreaName: '', villageName: '', stationName: '' });
+  const [registrationGps, setRegistrationGps] = useState<{ lat: number; lng: number } | null>(null);
+  const [registrationGpsPrecision, setRegistrationGpsPrecision] = useState<'exact' | 'area'>('area');
+  const [detailedAddress, setDetailedAddress] = useState('');
+  const [startingWage, setStartingWage] = useState('');
+  const [providerCategories, setProviderCategories] = useState<ServiceCategory[]>([]);
+  const [providerCategoryIds, setProviderCategoryIds] = useState<string[]>([]);
+  const [skillsText, setSkillsText] = useState('');
+  const [experienceYears, setExperienceYears] = useState('');
+  const [providerBio, setProviderBio] = useState('');
+  const [serviceMode, setServiceMode] = useState<ServiceLocationType | ''>('');
+  const [travelRadius, setTravelRadius] = useState('10');
+  const [travelFee, setTravelFee] = useState('0');
+  const [openingHours, setOpeningHours] = useState('সকাল ৯:০০ – রাত ৮:০০');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -56,6 +74,15 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
 
   // Creator setup status is only needed in Creator mode. Do not make an
   // unnecessary database request whenever an ordinary customer opens Login.
+  useEffect(() => {
+    if (!open || mode !== 'register' || role === 'customer') return;
+    let active = true;
+    api.getCategories().then((response) => {
+      if (active) setProviderCategories(response.items.filter((item) => item.status === 'active'));
+    }).catch(() => { if (active) setProviderCategories([]); });
+    return () => { active = false; };
+  }, [open, mode, role]);
+
   useEffect(() => {
     if (!open || mode !== 'creator') return;
     let active = true;
@@ -111,14 +138,47 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
     setError('');
     setLoading(true);
     try {
+      if (!addressLocation) throw new Error('আপনার পূর্ণ লোকেশন নির্বাচন করুন।');
+      if (role === 'shop_owner' && shopName.trim().length < 2) throw new Error('দোকান / প্রতিষ্ঠানের নাম কমপক্ষে ২ অক্ষরে লিখুন।');
+      if (role !== 'customer' && providerCategoryIds.length === 0) throw new Error('কমপক্ষে একটি সেবা ক্যাটাগরি নির্বাচন করুন।');
+      if (role !== 'customer' && !serviceMode) throw new Error('Home Service, Shop Service অথবা Both নির্বাচন করুন।');
       const res = await api.register({
         fullName,
         phone,
         mobileNumbers: mobileNumbers.map((value) => value.trim()).filter(Boolean),
+        profileImageUrl: profileImageUrl || undefined,
+        shopName: role === 'shop_owner' ? shopName.trim() : undefined,
+        shopType: role === 'shop_owner' ? shopType.trim() : undefined,
         password,
         confirmPassword,
         role,
-        locationId: addressLocation?.location.id || null,
+        locationId: addressLocation.location.id,
+        divisionId: addressParts.divisionId || null,
+        districtId: addressParts.districtId || null,
+        upazilaId: addressParts.upazilaId || null,
+        policeStationId: addressParts.policeStationId || null,
+        policeStationName: addressParts.policeStationName,
+        municipalityId: addressParts.municipalityId || null,
+        cityCorporationId: addressParts.cityCorporationId || null,
+        unionOrAreaId: addressParts.unionOrAreaId || null,
+        wardId: addressParts.wardId || null,
+        wardName: addressParts.wardName.trim(),
+        localAreaName: addressParts.localAreaName.trim(),
+        villageName: addressParts.villageName.trim(),
+        stationName: addressParts.stationName.trim(),
+        detailedAddress: detailedAddress.trim(),
+        mapLat: registrationGps?.lat ?? null,
+        mapLng: registrationGps?.lng ?? null,
+        mapLocationPrecision: registrationGps ? registrationGpsPrecision : undefined,
+        startingWage: startingWage.trim() === '' ? null : Number(startingWage),
+        categoryIds: providerCategoryIds,
+        skills: skillsText.split(/[,;\n]+/).map((value) => value.trim()).filter(Boolean),
+        experienceYears: experienceYears.trim() === '' ? 0 : Number(experienceYears),
+        bioBn: providerBio.trim(),
+        serviceMode: role === 'customer' ? undefined : serviceMode,
+        maxTravelRadiusKm: role === 'customer' ? undefined : Number(travelRadius || 0),
+        travelFeeBase: role === 'customer' ? undefined : Number(travelFee || 0),
+        openingHours: role === 'customer' ? undefined : openingHours.trim(),
         acceptedTerms,
       });
       setAuthSessionTokens({
@@ -471,10 +531,65 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
                 </select>
               </div>
             </div>
-            <div>
-                <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">আপনার ঠিকানা (ধাপে ধাপে নির্বাচন)</span>
-                <AddressHierarchySelect selectedLocation={addressLocation} onSelectLocation={setAddressLocation} />
+            <ProfileImagePicker value={profileImageUrl} onChange={setProfileImageUrl} label="প্রোফাইল ছবি (ঐচ্ছিক)" />
+            {role === 'shop_owner' && (
+              <div className="space-y-2">
+                <label htmlFor="reg-shop-name" className="block text-xs font-semibold text-[#C7DFD4]">দোকান / প্রতিষ্ঠানের নাম *</label>
+                <input id="reg-shop-name" required minLength={2} value={shopName} onChange={(e) => setShopName(e.target.value)} placeholder="দোকান বা প্রতিষ্ঠানের নাম" className="w-full px-3 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4]" />
+                <label htmlFor="reg-shop-type" className="block text-xs font-semibold text-[#C7DFD4]">দোকানের ধরন (ঐচ্ছিক)</label>
+                <input id="reg-shop-type" value={shopType} onChange={(e) => setShopType(e.target.value)} placeholder="যেমন: কম্পিউটার ও ডিজিটাল সার্ভিস" className="w-full px-3 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4]" />
               </div>
+            )}
+            <div className="space-y-2">
+              <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">পূর্ণ ঠিকানা ও লোকেশন নির্বাচন</span>
+              <RegistrationLocationSelector
+                selected={addressLocation}
+                onChange={setAddressLocation}
+                initialParts={addressParts}
+                onAddressChange={setAddressParts}
+                initialCoordinates={registrationGps}
+                onCoordinatesChange={(point, precision) => { setRegistrationGps(point); setRegistrationGpsPrecision(precision); }}
+              />
+              <label htmlFor="reg-detailed-address" className="block text-xs font-semibold text-[#C7DFD4]">বিস্তারিত ঠিকানা / বাড়ি, রাস্তা, পরিচিত স্থান</label>
+              <textarea id="reg-detailed-address" rows={2} value={detailedAddress} onChange={(e) => setDetailedAddress(e.target.value)} placeholder="বাড়ি / সড়ক / বাজার / পরিচিত স্থান" className="w-full px-3 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4]" />
+            </div>
+            {role !== 'customer' && (
+              <div className="space-y-3 rounded-xl border border-[#235643] bg-[#0A2119] p-3">
+                <p className="text-xs font-bold text-emerald-200">সেবা প্রদানকারীর তথ্য</p>
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-[#C7DFD4]">সেবা ক্যাটাগরি (এক বা একাধিক নির্বাচন করুন) *</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto">
+                    {providerCategories.map((category) => (
+                      <label key={category.id} className="flex items-center gap-2 text-xs text-[#D6E9E0]">
+                        <input type="checkbox" checked={providerCategoryIds.includes(category.id)} onChange={(e) => setProviderCategoryIds((current) => e.target.checked ? [...current, category.id] : current.filter((id) => id !== category.id))} />
+                        <span>{category.nameBn} / {category.nameEn}</span>
+                      </label>
+                    ))}
+                  </div>
+                  {providerCategories.length === 0 && <p className="text-xs text-amber-200">ক্যাটাগরি লোড হচ্ছে বা পাওয়া যায়নি। পরে আবার চেষ্টা করুন।</p>}
+                </div>
+                <div>
+                  <label htmlFor="reg-service-mode" className="block text-xs font-semibold text-[#C7DFD4] mb-1">সেবা দেওয়ার স্থান *</label>
+                  <select id="reg-service-mode" required value={serviceMode} onChange={(e) => setServiceMode(e.target.value as ServiceLocationType | '')} className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]">
+                    <option value="">নির্বাচন করুন</option><option value="home">Home Service — গ্রাহকের ঠিকানায়</option><option value="shop">Shop / Workplace Service</option><option value="both">Both — উভয় স্থানে</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="reg-skills" className="block text-xs font-semibold text-[#C7DFD4] mb-1">দক্ষতা / সেবা (কমা দিয়ে আলাদা করুন)</label>
+                  <input id="reg-skills" value={skillsText} onChange={(e) => setSkillsText(e.target.value)} placeholder="যেমন: ওয়্যারিং, মেরামত, ইনস্টলেশন" className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div><label htmlFor="reg-experience" className="block text-xs font-semibold text-[#C7DFD4] mb-1">অভিজ্ঞতা (বছর)</label><input id="reg-experience" type="number" min="0" max="60" value={experienceYears} onChange={(e) => setExperienceYears(e.target.value)} className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" /></div>
+                  <div><label htmlFor="reg-starting-wage" className="block text-xs font-semibold text-[#C7DFD4] mb-1">শুরুর মূল্য / মজুরি (৳)</label><input id="reg-starting-wage" type="number" min="0" value={startingWage} onChange={(e) => setStartingWage(e.target.value)} placeholder="ঐচ্ছিক" className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" /></div>
+                </div>
+                <div><label htmlFor="reg-bio" className="block text-xs font-semibold text-[#C7DFD4] mb-1">পরিচিতি</label><textarea id="reg-bio" rows={2} value={providerBio} onChange={(e) => setProviderBio(e.target.value)} placeholder="আপনার কাজ ও অভিজ্ঞতা সম্পর্কে লিখুন" className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" /></div>
+                {serviceMode !== 'shop' && <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div><label htmlFor="reg-radius" className="block text-xs font-semibold text-[#C7DFD4] mb-1">সেবা দেওয়ার সর্বোচ্চ দূরত্ব (কিমি)</label><input id="reg-radius" type="number" min="0" max="200" value={travelRadius} onChange={(e) => setTravelRadius(e.target.value)} className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" /></div>
+                  <div><label htmlFor="reg-travel-fee" className="block text-xs font-semibold text-[#C7DFD4] mb-1">যাতায়াত খরচ (৳)</label><input id="reg-travel-fee" type="number" min="0" value={travelFee} onChange={(e) => setTravelFee(e.target.value)} className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" /></div>
+                </div>}
+                {serviceMode !== 'home' && <div><label htmlFor="reg-opening-hours" className="block text-xs font-semibold text-[#C7DFD4] mb-1">দোকান / প্রতিষ্ঠানের সময়সূচি</label><input id="reg-opening-hours" value={openingHours} onChange={(e) => setOpeningHours(e.target.value)} className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" /></div>}
+              </div>
+            )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="reg-pw" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
