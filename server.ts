@@ -235,6 +235,9 @@ function readRefreshCookie(req: Request): { sessionId: string; refreshToken: str
 
 export function createApp() {
   const app = express();
+  // Render terminates TLS at its reverse proxy. Trust the proxy so
+  // req.protocol reflects the browser-facing HTTPS origin during CSRF checks.
+  app.set('trust proxy', 1);
   app.use(express.json({ limit: '2mb' }));
   app.disable('x-powered-by');
   app.use((req, res, next) => {
