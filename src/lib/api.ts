@@ -553,7 +553,7 @@ export const api = {
     fullName:string;phone:string;mobileNumbers?:string[];password:string;role:'customer'|'provider'|'shop_owner';
     profileImageUrl?:string;locationId:string;divisionId?:string;districtId?:string;upazilaId?:string;policeStationId?:string;policeStationName?:string;
     municipalityId?:string;cityCorporationId?:string;unionOrAreaId?:string;wardId?:string;wardName?:string;localAreaName?:string;villageName?:string;stationName?:string;
-    detailedAddress?:string;mapLat?:number;mapLng?:number;mapLocationPrecision?:'exact'|'area';
+    detailedAddress?:string;mapLat?:number;mapLng?:number;mapLocationPrecision?:'exact'|'area';acceptedTerms:boolean;
   })=>requestJson<{user:UserAccount}>('/api/admin/users',{method:'POST',body:JSON.stringify(body)}),
 
   adminCreateAdmin: (body: {
@@ -568,7 +568,7 @@ export const api = {
     divisionId?: string; districtId?: string; upazilaId?: string; policeStationId?: string; policeStationName?: string;
     municipalityId?: string; cityCorporationId?: string; unionOrAreaId?: string; wardId?: string; wardName?: string;
     localAreaName?: string; villageName?: string; stationName?: string; detailedAddress?: string;
-    mapLat?: number; mapLng?: number; mapLocationPrecision?: 'exact' | 'area';
+    mapLat?: number; mapLng?: number; mapLocationPrecision?: 'exact' | 'area'; acceptedTerms: boolean;
   }) =>
     requestJson<{ user: UserAccount }>('/api/admin/admins', {
       method: 'POST',
