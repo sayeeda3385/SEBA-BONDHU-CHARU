@@ -2702,7 +2702,7 @@ export function createApp() {
       appointmentRequired: false,
       availableNow: true,
       workingDays: ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu'],
-      verificationStatus: 'pending_review',
+      verificationStatus: 'approved',
       source: 'admin_created',
       ratingAvg: 0,
       reviewCount: 0,
