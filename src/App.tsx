@@ -1,19 +1,21 @@
 import { ArrowLeft, Bot, ChevronRight, Contact, Languages, List, Map as MapIcon, Search, Shield, Sparkles, Wrench } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { AdminDashboard, type AdminSection } from './components/AdminDashboard';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import type { AdminSection } from './components/AdminDashboard';
 import { AuthModal, type AuthModalMode } from './components/AuthModal';
-import { BookingWorkspace } from './components/BookingWorkspace';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { GeminiAssistant } from './components/GeminiAssistant';
+
+const AdminDashboard = lazy(() => import('./components/AdminDashboard').then((module) => ({ default: module.AdminDashboard })));
+const BookingWorkspace = lazy(() => import('./components/BookingWorkspace').then((module) => ({ default: module.BookingWorkspace })));
+const GeminiAssistant = lazy(() => import('./components/GeminiAssistant').then((module) => ({ default: module.GeminiAssistant })));
+const ProviderDetailModal = lazy(() => import('./components/ProviderDetailModal').then((module) => ({ default: module.ProviderDetailModal })));
+const ServiceMapView = lazy(() => import('./components/ServiceMapView').then((module) => ({ default: module.ServiceMapView })));
+const SupportCenter = lazy(() => import('./components/SupportCenter').then((module) => ({ default: module.SupportCenter })));
+const UserPanel = lazy(() => import('./components/UserPanel').then((module) => ({ default: module.UserPanel })));
 import { type AppTab, Header } from './components/Header';
 import { LocationSearchInput } from './components/LocationSearchInput';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { NoticeTicker } from './components/NoticeTicker';
 import { ProviderCard } from './components/ProviderCard';
-import { ProviderDetailModal } from './components/ProviderDetailModal';
-import { ServiceMapView } from './components/ServiceMapView';
-import { SupportCenter } from './components/SupportCenter';
-import { UserPanel } from './components/UserPanel';
 import { api, restoreAuthSession, setAuthSessionTokens } from './lib/api';
 import type {
   Booking,
@@ -946,6 +948,7 @@ function MarketplaceApp() {
                   </div>
                 </div>
               ) : viewMode === 'map' ? (
+                <Suspense fallback={<div className="rounded-xl border border-[#235643] bg-[#0D261D] p-6 text-center text-sm text-[#BBD6CB]">ম্যাপ লোড হচ্ছে…</div>}>
                 <ServiceMapView
                   providers={providers}
                   categories={categories}
@@ -957,6 +960,7 @@ function MarketplaceApp() {
                   selectedProviderId={selectedMapProviderId}
                   onSelectProviderId={setSelectedMapProviderId}
                 />
+                </Suspense>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                   {providers.map((p) => (
@@ -992,6 +996,7 @@ function MarketplaceApp() {
         )}
 
         {activeTab === 'bookings' && (
+          <Suspense fallback={<div className="p-6 text-center text-sm text-[#BBD6CB]">বুকিং প্যানেল লোড হচ্ছে…</div>}>
           <BookingWorkspace
             currentUser={currentUser}
             bookings={bookings}
@@ -1001,9 +1006,11 @@ function MarketplaceApp() {
             }}
             onOpenAuth={() => openAuth('login')}
           />
+          </Suspense>
         )}
 
         {activeTab === 'user_panel' && (
+          <Suspense fallback={<div className="p-6 text-center text-sm text-[#BBD6CB]">ইউজার প্যানেল লোড হচ্ছে…</div>}>
           <UserPanel
             currentUser={currentUser}
             myProviderProfile={myProviderProfile}
@@ -1019,11 +1026,13 @@ function MarketplaceApp() {
             onSelectProvider={(p) => setSelectedProvider(p)}
             onOpenAuth={(mode) => openAuth(mode || 'login')}
           />
+          </Suspense>
         )}
 
-        {activeTab === 'support' && <SupportCenter currentUser={currentUser} />}
+        {activeTab === 'support' && <Suspense fallback={<div className="p-6 text-center text-sm text-[#BBD6CB]">সাপোর্ট প্যানেল লোড হচ্ছে…</div>}><SupportCenter currentUser={currentUser} /></Suspense>}
 
         {activeTab === 'admin' && (
+          <Suspense fallback={<div className="p-6 text-center text-sm text-[#BBD6CB]">অ্যাডমিন প্যানেল লোড হচ্ছে…</div>}>
           <AdminDashboard
             currentUser={currentUser}
             categories={categories}
@@ -1035,6 +1044,7 @@ function MarketplaceApp() {
             }}
             onNoticesUpdated={loadNotices}
           />
+          </Suspense>
         )}
       </main>
 
@@ -1103,6 +1113,7 @@ function MarketplaceApp() {
         }}
       />
 
+      {selectedProvider && <Suspense fallback={null}>
       <ProviderDetailModal
         provider={selectedProvider}
         categories={categories}
@@ -1119,13 +1130,16 @@ function MarketplaceApp() {
           loadBookings();
         }}
       />
+      </Suspense>}
 
+      {aiOpen && <Suspense fallback={null}>
       <GeminiAssistant
         open={aiOpen}
         onOpenChange={setAiOpen}
         onSelectProvider={(p) => setSelectedProvider(p)}
         onGoToSupport={() => setActiveTab('support')}
       />
+      </Suspense>}
     </div>
   );
 }
