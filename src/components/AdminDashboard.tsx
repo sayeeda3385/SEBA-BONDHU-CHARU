@@ -398,7 +398,7 @@ export function AdminDashboard({
   async function handleEditLocation(item:LocationSearchResult){
     const nameBn=window.prompt('বাংলা নাম',item.location.nameBn);if(nameBn===null)return;
     const nameEn=window.prompt('English নাম',item.location.nameEn);if(nameEn===null)return;
-    const aliases=window.prompt('Alias (কমা)',item.location.aliases.join(','));if(aliases===null)return;
+    const aliases=window.prompt('Alias (কমা)',(Array.isArray(item.location.aliases)?item.location.aliases:[]).join(','));if(aliases===null)return;
     const parentId=window.prompt('Parent Location ID',item.location.parentId||'');if(parentId===null)return;
     const status=window.prompt('Status active/inactive',item.location.status);if(status===null)return;
     try{await api.adminUpdateLocation(item.location.id,{nameBn,nameEn,aliases,parentId:parentId||null,status:status as 'active'|'inactive'});setNotice('লোকেশন আপডেট হয়েছে।');loadAdminData();onRefreshCatalog();}catch(err:unknown){setError(err instanceof Error?err.message:'লোকেশন আপডেট ব্যর্থ।');}
@@ -1360,7 +1360,7 @@ export function AdminDashboard({
                 <span className="rounded-full bg-amber-900/60 px-3 py-1 text-xs font-bold text-amber-200">{provider.verificationStatus === 'unverified' ? 'যাচাই বাকি' : 'পর্যালোচনা অপেক্ষমাণ'}</span>
               </div>
               <div className="text-xs text-[#BBD6CB]">Profile ID: {provider.id} · মোবাইল: {provider.phoneNormalized.slice(0,4)}••••{provider.phoneNormalized.slice(-2)}</div>
-              <div className="text-xs text-[#9CC0B1]">Source: {provider.source} · Submitter: {provider.submittedByUserId || 'সিস্টেম/Owner'} · Category: {provider.categoryIds.map((id) => categories.find((item) => item.id === id)?.nameBn || id).join(' · ')}</div>
+              <div className="text-xs text-[#9CC0B1]">Source: {provider.source} · Submitter: {provider.submittedByUserId || 'সিস্টেম/Owner'} · Category: {(Array.isArray(provider.categoryIds)?provider.categoryIds:[]).map((id) => categories.find((item) => item.id === id)?.nameBn || id).join(' · ') || 'নির্ধারিত নয়'}</div>
               <div className="text-xs text-[#9CC0B1]">দায়িত্বপ্রাপ্ত: {users.find((item) => item.id === provider.assignedReviewerId)?.fullName || 'নির্ধারিত নয়'}</div>
               {provider.reviewNotes && <div className="text-xs text-[#C7DFD4]">Review Note: {provider.reviewNotes}</div>}
               <div className="flex flex-wrap gap-2 pt-1">
