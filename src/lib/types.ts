@@ -162,6 +162,15 @@ export interface ProviderProfile {
   upazilaId: string | null;
   policeStationId: string | null;
   unionOrAreaId: string | null;
+  municipalityId?: string | null;
+  cityCorporationId?: string | null;
+  policeStationName?: string;
+  wardId?: string | null;
+  wardName?: string;
+  localAreaName?: string;
+  villageName?: string;
+  stationName?: string;
+  detailedAddress?: string;
   addressBn: string;
   addressEn: string;
   lat: number;
