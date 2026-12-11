@@ -131,8 +131,9 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
       const normalizedPhones = phoneNumbers.map(normalizePhone);
       if (normalizedPhones.some((value) => !/^01[3-9]\d{8}$/.test(value))) throw new Error('প্রতিটি মোবাইল নম্বর ১১ সংখ্যার বাংলাদেশি নম্বর হতে হবে।');
       if (new Set(normalizedPhones).size !== normalizedPhones.length) throw new Error('একই মোবাইল নম্বর একাধিকবার দেওয়া যাবে না।');
-      const lat = providerLat.trim() ? Number(providerLat) : undefined;
-      const lng = providerLng.trim() ? Number(providerLng) : undefined;
+      const addressChanged = providerAddress.trim() !== (provider.addressBn || '').trim();
+      const lat = !addressChanged && providerLat.trim() ? Number(providerLat) : undefined;
+      const lng = !addressChanged && providerLng.trim() ? Number(providerLng) : undefined;
       if ((lat === undefined) !== (lng === undefined) || (lat !== undefined && (!Number.isFinite(lat) || lat < 20.5 || lat > 26.8 || !Number.isFinite(lng) || (lng as number) < 88 || (lng as number) > 93 || (lat === 0 && lng === 0)))) throw new Error('সঠিক Latitude ও Longitude দিন; অনিশ্চিত হলে দুটি ঘরই খালি রাখুন।');
       await api.adminUpdateProvider(provider.id, {
         entityKind: provider.entityKind, displayName: providerName.trim(), ownerName: providerOwner.trim(),
