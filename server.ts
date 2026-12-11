@@ -2543,7 +2543,7 @@ export function createApp() {
       profileImageUrl, categoryIds, serviceMode, locationId, addressBn,
       divisionId, districtId, upazilaId, policeStationId, policeStationName,
       municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName,
-      localAreaName, villageName, stationName, mapLat, mapLng,
+      localAreaName, villageName, stationName, detailedAddress, mapLat, mapLng,
       mapLocationPrecision, baseRate, travelFeeBase, skills, experienceYears,
       bioBn, maxTravelRadiusKm, openingHours,
     } = req.body || {};
@@ -2595,6 +2595,23 @@ export function createApp() {
       const combined = [...new Set([...(user.mobileNumbers || []), ...additionalPhones])];
       if (combined.length > 4) return res.status(409).json({ error: 'এই অ্যাকাউন্টে আগে থেকেই পাঁচটি মোবাইল নম্বর আছে; অতিরিক্ত নম্বর যোগ করা যাবে না।' });
       user.mobileNumbers = combined;
+      user.locationId = locationId || null;
+      user.divisionId = divisionId || null;
+      user.districtId = districtId || null;
+      user.upazilaId = upazilaId || null;
+      user.policeStationId = policeStationId || null;
+      user.policeStationName = typeof policeStationName === 'string' ? policeStationName : '';
+      user.municipalityId = municipalityId || null;
+      user.cityCorporationId = cityCorporationId || null;
+      user.unionOrAreaId = unionOrAreaId || null;
+      user.wardId = wardId || null;
+      user.wardName = typeof wardName === 'string' ? wardName : '';
+      user.localAreaName = typeof localAreaName === 'string' ? localAreaName : '';
+      user.villageName = typeof villageName === 'string' ? villageName : '';
+      user.stationName = typeof stationName === 'string' ? stationName : '';
+      user.detailedAddress = typeof detailedAddress === 'string' ? detailedAddress.trim().slice(0, 500) : '';
+      user.mapLat = parsedMapLat;
+      user.mapLng = parsedMapLng;
       user.updatedAt = now;
     } else {
       if (typeof initialPassword !== 'string' || initialPassword.length < 6) return res.status(400).json({ error: 'নতুন কর্মী/দোকান অ্যাকাউন্টের প্রাথমিক পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' });
@@ -2609,6 +2626,22 @@ export function createApp() {
         phoneVerificationStatus: 'unverified',
         accountStatus: 'active',
         locationId: locationId || null,
+        divisionId: divisionId || null,
+        districtId: districtId || null,
+        upazilaId: upazilaId || null,
+        policeStationId: policeStationId || null,
+        policeStationName: typeof policeStationName === 'string' ? policeStationName : '',
+        municipalityId: municipalityId || null,
+        cityCorporationId: cityCorporationId || null,
+        unionOrAreaId: unionOrAreaId || null,
+        wardId: wardId || null,
+        wardName: typeof wardName === 'string' ? wardName : '',
+        localAreaName: typeof localAreaName === 'string' ? localAreaName : '',
+        villageName: typeof villageName === 'string' ? villageName : '',
+        stationName: typeof stationName === 'string' ? stationName : '',
+        detailedAddress: typeof detailedAddress === 'string' ? detailedAddress.trim().slice(0, 500) : '',
+        mapLat: parsedMapLat,
+        mapLng: parsedMapLng,
         mustChangePassword: true,
         createdAt: now,
         updatedAt: now,
