@@ -854,7 +854,7 @@ export function AdminDashboard({
               type="text"
               required
               value={wrkAddr}
-              onChange={(e) => setWrkAddr(e.target.value)}
+              onChange={(e) => { setWrkAddr(e.target.value); setWrkGps(null); }}
               placeholder="বিস্তারিত ঠিকানা / বাড়ি / রাস্তা / বাজার *"
               className={inputClass}
             />
