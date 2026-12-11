@@ -2762,7 +2762,11 @@ export function createApp() {
     }
     if(clearCoordinates===true){p.lat=Number.NaN;p.lng=Number.NaN;p.coordinateAccuracy='unknown';p.mapLocationPrecision='unknown';delete p.mapLocationLabel;delete p.mapGeocodeDetail;if(linkedProviderUser){linkedProviderUser.mapLat=null;linkedProviderUser.mapLng=null;}}
     if(lat!==undefined||lng!==undefined){const gpsLat=Number(lat),gpsLng=Number(lng);if(!Number.isFinite(gpsLat)||!Number.isFinite(gpsLng)||gpsLat < 20.5||gpsLat > 26.8||gpsLng < 88||gpsLng > 93||(gpsLat===0&&gpsLng===0))return res.status(400).json({error:'বাংলাদেশের ভেতরের সঠিক GPS latitude ও longitude দিন।'});p.lat=gpsLat;p.lng=gpsLng;p.coordinateAccuracy='gps';p.mapLocationPrecision='exact';if(linkedProviderUser){linkedProviderUser.mapLat=gpsLat;linkedProviderUser.mapLng=gpsLng;}}
-    const providerAddressChanged=addressBn!==undefined&&String(addressBn).trim()!==String(p.addressBn||'').trim();
+    const providerAddressChanged=
+      (addressBn!==undefined&&String(addressBn).trim()!==String(p.addressBn||'').trim())||
+      (detailedAddress!==undefined&&String(detailedAddress).trim()!==String((p as any).detailedAddress||'').trim())||
+      Object.entries(addressHierarchy).some(([key,value])=>value!==undefined&&String(value??'')!==String((p as any)[key]??''));
+
     if(addressBn!==undefined){
       p.addressBn=String(addressBn).trim().slice(0,500);
       if(linkedProviderUser)linkedProviderUser.detailedAddress=p.addressBn;
