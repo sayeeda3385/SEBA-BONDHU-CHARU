@@ -2361,7 +2361,7 @@ export function createApp() {
     if (startingWage !== undefined) { const wage = startingWage === null || startingWage === '' ? null : Number(startingWage); if (wage !== null && (!Number.isFinite(wage) || wage < 0)) return res.status(400).json({error:'শুরুর মজুরি সঠিক নয়।'}); target.startingWage = wage; }
     if (mapLat !== undefined || mapLng !== undefined) {
       if (mapLat === null && mapLng === null || mapLat === '' && mapLng === '') { target.mapLat = null; target.mapLng = null; }
-      else { const lat = Number(mapLat), lng = Number(mapLng); if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180 || (lat===0 && lng===0)) return res.status(400).json({error:'সঠিক GPS স্থানাঙ্ক দিন অথবা দুটো ঘরই খালি রাখুন।'}); target.mapLat=lat; target.mapLng=lng; }
+      else { const lat = Number(mapLat), lng = Number(mapLng); if (!Number.isFinite(lat) || lat < 20.5 || lat > 26.8 || !Number.isFinite(lng) || lng < 88 || lng > 93 || (lat===0 && lng===0)) return res.status(400).json({error:'বাংলাদেশের ভেতরের সঠিক GPS স্থানাঙ্ক দিন অথবা দুটো ঘরই খালি রাখুন।'}); target.mapLat=lat; target.mapLng=lng; }
     }
     if (phoneChanged) target.phoneVerificationStatus = 'unverified';
     target.updatedAt = new Date().toISOString();
@@ -2750,7 +2750,7 @@ export function createApp() {
     if(['home','shop','both'].includes(serviceMode)){p.serviceMode=serviceMode;p.maxTravelRadiusKm=serviceMode==='shop'?0:12;}
     if(locationId){const loc=db.locations.find(x=>x.id===locationId);if(!loc)return res.status(400).json({error:'লোকেশন পাওয়া যায়নি।'});p.divisionId=loc.divisionId||p.divisionId;p.districtId=loc.districtId||p.districtId;p.upazilaId=loc.upazilaId||null;p.policeStationId=loc.type==='police_station'?loc.id:null;p.unionOrAreaId=loc.type==='union'?loc.id:null;p.serviceAreaIds=[loc.id];p.lat=Number.isFinite(loc.lat)&&Number.isFinite(loc.lng)&&!(loc.lat===0&&loc.lng===0)?loc.lat:Number.NaN;p.lng=Number.isFinite(loc.lat)&&Number.isFinite(loc.lng)&&!(loc.lat===0&&loc.lng===0)?loc.lng:Number.NaN;p.coordinateAccuracy=Number.isFinite(loc.lat)&&Number.isFinite(loc.lng)&&!(loc.lat===0&&loc.lng===0)?'area':'unknown';}
     if(clearCoordinates===true){p.lat=Number.NaN;p.lng=Number.NaN;p.coordinateAccuracy='unknown';p.mapLocationPrecision='unknown';delete p.mapLocationLabel;delete p.mapGeocodeDetail;}
-    if(lat!==undefined||lng!==undefined){const gpsLat=Number(lat),gpsLng=Number(lng);if(!Number.isFinite(gpsLat)||!Number.isFinite(gpsLng)||gpsLat < -90||gpsLat > 90||gpsLng < -180||gpsLng > 180||(gpsLat===0&&gpsLng===0))return res.status(400).json({error:'সঠিক GPS latitude ও longitude দিন।'});p.lat=gpsLat;p.lng=gpsLng;p.coordinateAccuracy='gps';}
+    if(lat!==undefined||lng!==undefined){const gpsLat=Number(lat),gpsLng=Number(lng);if(!Number.isFinite(gpsLat)||!Number.isFinite(gpsLng)||gpsLat < 20.5||gpsLat > 26.8||gpsLng < 88||gpsLng > 93||(gpsLat===0&&gpsLng===0))return res.status(400).json({error:'বাংলাদেশের ভেতরের সঠিক GPS latitude ও longitude দিন।'});p.lat=gpsLat;p.lng=gpsLng;p.coordinateAccuracy='gps';p.mapLocationPrecision='exact';}
     if(addressBn!==undefined)p.addressBn=String(addressBn);
     if(baseRate!==undefined)p.baseRate=Math.max(0,Number(baseRate)||0);
     if(travelFeeBase!==undefined)p.travelFeeBase=p.serviceMode==='shop'?0:Math.max(0,Number(travelFeeBase)||0);
