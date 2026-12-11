@@ -12,12 +12,13 @@ interface AdminProfileModalProps {
   onClose: () => void;
   onUserUpdated: (user: UserAccount) => void;
   onProviderUpdated?: () => void;
+  startInEditMode?: boolean;
 }
 
 const valueOrDash = (value?: string | number | null) =>
   value === undefined || value === null || value === '' ? 'তথ্য দেওয়া হয়নি' : String(value);
 
-export function AdminProfileModal({ user, provider, categories, onClose, onUserUpdated, onProviderUpdated }: AdminProfileModalProps) {
+export function AdminProfileModal({ user, provider, categories, onClose, onUserUpdated, onProviderUpdated, startInEditMode = false }: AdminProfileModalProps) {
   const [editingUser, setEditingUser] = useState(false);
   const [editName, setEditName] = useState(user?.fullName || '');
   const [editPhone, setEditPhone] = useState(user?.phoneNormalized || '');
@@ -62,7 +63,7 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
     setEditEmail(user?.email || '');
     setEditProfileImageUrl(user?.profileImageUrl || '');
     setEditDetails({ shopName:user?.shopName||'', shopType:user?.shopType||'', detailedAddress:user?.detailedAddress||'', divisionId:user?.divisionId||'', districtId:user?.districtId||'', upazilaId:user?.upazilaId||'', policeStationId:user?.policeStationId||'', policeStationName:user?.policeStationName||'', municipalityId:user?.municipalityId||'', cityCorporationId:user?.cityCorporationId||'', unionOrAreaId:user?.unionOrAreaId||'', wardId:user?.wardId||'', wardName:user?.wardName||'', localAreaName:user?.localAreaName||'', villageName:user?.villageName||'', stationName:user?.stationName||'', startingWage:String(user?.startingWage ?? ''), mapLat:String(user?.mapLat ?? ''), mapLng:String(user?.mapLng ?? '') });
-    setEditingUser(false);
+    setEditingUser(startInEditMode && Boolean(user));
     setUserCoordinatesChanged(false);
     setProviderName(provider?.displayName || '');
     setProviderOwner(provider?.ownerName || '');
@@ -87,7 +88,7 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
     setProviderCoordinatePrecision(provider?.mapLocationPrecision === 'area' || provider?.coordinateAccuracy === 'area' ? 'area' : 'exact');
     setProviderLng(provider?.coordinateAccuracy === 'gps' || provider?.coordinateAccuracy === 'area' ? String(provider.lng) : '');
     setProviderAvailable(Boolean(provider?.availableNow));
-    setEditingProvider(false);
+    setEditingProvider(startInEditMode && Boolean(provider));
     setSaveError('');
     setSaveNotice('');
   }, [user, provider]);
