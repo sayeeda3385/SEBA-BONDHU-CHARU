@@ -89,6 +89,8 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
     setSaveNotice('');
     try {
       const phoneNumbers = [editPhone, ...editMobileNumbers].map((value) => value.trim()).filter(Boolean);
+      if (!editPhone.trim()) throw new Error('প্রধান মোবাইল নম্বর আবশ্যক।');
+      if (phoneNumbers.length > 5) throw new Error('প্রধান নম্বরসহ সর্বোচ্চ ৫টি মোবাইল নম্বর দেওয়া যাবে।');
       const normalizePhone = (value: string) => value.replace(/[\s()-]/g, '').replace(/^\+?88/, '');
       const normalizedPhones = phoneNumbers.map(normalizePhone);
       if (normalizedPhones.some((value) => !/^01[3-9]\d{8}$/.test(value))) throw new Error('প্রতিটি মোবাইল নম্বর ১১ সংখ্যার বাংলাদেশি নম্বর হতে হবে।');
@@ -123,13 +125,15 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
     setSavingProvider(true); setSaveError(''); setSaveNotice('');
     try {
       const phoneNumbers = [providerPhone, ...providerPhones].map((value) => value.trim()).filter(Boolean);
+      if (!providerPhone.trim()) throw new Error('প্রধান মোবাইল নম্বর আবশ্যক।');
+      if (phoneNumbers.length > 5) throw new Error('প্রধান নম্বরসহ সর্বোচ্চ ৫টি মোবাইল নম্বর দেওয়া যাবে।');
       const normalizePhone = (value: string) => value.replace(/[\s()-]/g, '').replace(/^\+?88/, '');
       const normalizedPhones = phoneNumbers.map(normalizePhone);
       if (normalizedPhones.some((value) => !/^01[3-9]\d{8}$/.test(value))) throw new Error('প্রতিটি মোবাইল নম্বর ১১ সংখ্যার বাংলাদেশি নম্বর হতে হবে।');
       if (new Set(normalizedPhones).size !== normalizedPhones.length) throw new Error('একই মোবাইল নম্বর একাধিকবার দেওয়া যাবে না।');
       const lat = providerLat.trim() ? Number(providerLat) : undefined;
       const lng = providerLng.trim() ? Number(providerLng) : undefined;
-      if ((lat === undefined) !== (lng === undefined) || (lat !== undefined && (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || (lng as number) < -180 || (lng as number) > 180 || (lat === 0 && lng === 0)))) throw new Error('সঠিক Latitude ও Longitude দিন; অনিশ্চিত হলে দুটি ঘরই খালি রাখুন।');
+      if ((lat === undefined) !== (lng === undefined) || (lat !== undefined && (!Number.isFinite(lat) || lat < 20.5 || lat > 26.8 || !Number.isFinite(lng) || (lng as number) < 88 || (lng as number) > 93 || (lat === 0 && lng === 0)))) throw new Error('সঠিক Latitude ও Longitude দিন; অনিশ্চিত হলে দুটি ঘরই খালি রাখুন।');
       await api.adminUpdateProvider(provider.id, {
         entityKind: provider.entityKind, displayName: providerName.trim(), ownerName: providerOwner.trim(),
         shopType: providerShopType.trim(), phone: providerPhone.trim(),
