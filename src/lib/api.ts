@@ -597,6 +597,7 @@ export const api = {
     villageName?: string;
     stationName?: string;
     addressBn: string;
+    detailedAddress?: string;
     mapLat?: number;
     mapLng?: number;
     mapLocationPrecision?: 'exact' | 'area';
