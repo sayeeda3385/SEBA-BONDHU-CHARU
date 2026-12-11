@@ -26,6 +26,7 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
   const [editProfileImageUrl, setEditProfileImageUrl] = useState(user?.profileImageUrl || '');
   const [editDetails, setEditDetails] = useState({ shopName:user?.shopName||'', shopType:user?.shopType||'', detailedAddress:user?.detailedAddress||'', divisionId:user?.divisionId||'', districtId:user?.districtId||'', upazilaId:user?.upazilaId||'', policeStationId:user?.policeStationId||'', policeStationName:user?.policeStationName||'', municipalityId:user?.municipalityId||'', cityCorporationId:user?.cityCorporationId||'', unionOrAreaId:user?.unionOrAreaId||'', wardId:user?.wardId||'', wardName:user?.wardName||'', localAreaName:user?.localAreaName||'', villageName:user?.villageName||'', stationName:user?.stationName||'', startingWage:String(user?.startingWage ?? ''), mapLat:String(user?.mapLat ?? ''), mapLng:String(user?.mapLng ?? '') });
   const [savingUser, setSavingUser] = useState(false);
+  const [userCoordinatesChanged, setUserCoordinatesChanged] = useState(false);
   const [editingProvider, setEditingProvider] = useState(false);
   const [providerName, setProviderName] = useState(provider?.displayName || '');
   const [providerOwner, setProviderOwner] = useState(provider?.ownerName || '');
@@ -62,6 +63,7 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
     setEditProfileImageUrl(user?.profileImageUrl || '');
     setEditDetails({ shopName:user?.shopName||'', shopType:user?.shopType||'', detailedAddress:user?.detailedAddress||'', divisionId:user?.divisionId||'', districtId:user?.districtId||'', upazilaId:user?.upazilaId||'', policeStationId:user?.policeStationId||'', policeStationName:user?.policeStationName||'', municipalityId:user?.municipalityId||'', cityCorporationId:user?.cityCorporationId||'', unionOrAreaId:user?.unionOrAreaId||'', wardId:user?.wardId||'', wardName:user?.wardName||'', localAreaName:user?.localAreaName||'', villageName:user?.villageName||'', stationName:user?.stationName||'', startingWage:String(user?.startingWage ?? ''), mapLat:String(user?.mapLat ?? ''), mapLng:String(user?.mapLng ?? '') });
     setEditingUser(false);
+    setUserCoordinatesChanged(false);
     setProviderName(provider?.displayName || '');
     setProviderOwner(provider?.ownerName || '');
     setProviderShopType(provider?.shopType || '');
@@ -106,8 +108,9 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
       if (new Set(normalizedPhones).size !== normalizedPhones.length) throw new Error('একই মোবাইল নম্বর একাধিকবার দেওয়া যাবে না।');
       const addressFields = ['divisionId','districtId','upazilaId','policeStationId','policeStationName','municipalityId','cityCorporationId','unionOrAreaId','wardId','wardName','localAreaName','villageName','stationName','detailedAddress'] as const;
       const addressChanged = addressFields.some((key) => String(editDetails[key] || '') !== String((user as any)?.[key] || ''));
-      const latitude = addressChanged || editDetails.mapLat.trim() === '' ? null : Number(editDetails.mapLat);
-      const longitude = addressChanged || editDetails.mapLng.trim() === '' ? null : Number(editDetails.mapLng);
+      const keepUserCoordinates = userCoordinatesChanged || !addressChanged;
+      const latitude = !keepUserCoordinates || editDetails.mapLat.trim() === '' ? null : Number(editDetails.mapLat);
+      const longitude = !keepUserCoordinates || editDetails.mapLng.trim() === '' ? null : Number(editDetails.mapLng);
       if ((latitude === null) !== (longitude === null) || (latitude !== null && (!Number.isFinite(latitude) || latitude < 20.5 || latitude > 26.8 || !Number.isFinite(longitude) || longitude! < 88 || longitude! > 93 || (latitude === 0 && longitude === 0)))) throw new Error('সঠিক Latitude ও Longitude দিন; অনিশ্চিত হলে দুটি ঘরই খালি রাখুন।');
       const result = await api.adminUpdateUser(user.id, {
         fullName: editName.trim(),
@@ -117,8 +120,8 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
         profileImageUrl: editProfileImageUrl,
         ...editDetails,
         startingWage: editDetails.startingWage === '' ? null : Number(editDetails.startingWage),
-        mapLat: addressChanged || editDetails.mapLat === '' ? null : Number(editDetails.mapLat),
-        mapLng: addressChanged || editDetails.mapLng === '' ? null : Number(editDetails.mapLng),
+        mapLat: !keepUserCoordinates || editDetails.mapLat === '' ? null : Number(editDetails.mapLat),
+        mapLng: !keepUserCoordinates || editDetails.mapLng === '' ? null : Number(editDetails.mapLng),
       });
       onUserUpdated(result.user);
       setEditingUser(false);
@@ -226,14 +229,11 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
                   <div className="grid gap-2 sm:grid-cols-2">
                     {([
                       ['দোকান / প্রতিষ্ঠানের নাম','shopName'],['প্রতিষ্ঠানের ধরন','shopType'],
-                      ['বিভাগ ID','divisionId'],['জেলা ID','districtId'],['উপজেলা ID','upazilaId'],['পুলিশ থানা ID','policeStationId'],
-                      ['পুলিশ থানার নাম','policeStationName'],['পৌরসভা ID','municipalityId'],['সিটি কর্পোরেশন ID','cityCorporationId'],
-                      ['ইউনিয়ন / এলাকা ID','unionOrAreaId'],['ওয়ার্ড ID','wardId'],['ওয়ার্ডের নাম','wardName'],
-                      ['গ্রাম / এলাকা','villageName'],['মহল্লা / পাড়া','localAreaName'],['স্টেশন / বাজার','stationName'],
-                      ['বিস্তারিত ঠিকানা','detailedAddress'],['শুরুর মজুরি (৳)','startingWage'],['GPS Latitude','mapLat'],['GPS Longitude','mapLng']
+                      ['বিস্তারিত ঠিকানা','detailedAddress'],['শুরুর মজুরি (৳)','startingWage']
                     ] as const).map(([label,key]) => <label key={key} className="grid gap-1 text-xs text-[#BBD6CB]">{label}<input type={key==='startingWage'||key==='mapLat'||key==='mapLng'?'number':'text'} step={key==='mapLat'||key==='mapLng'?'any':undefined} value={editDetails[key]} onChange={event=>setEditDetails(old=>({...old,[key]:event.target.value}))} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label>)}
                   </div>
-                  <p className="text-[11px] text-[#8BB3A3]">GPS অনিশ্চিত হলে Latitude ও Longitude দুটিই খালি রাখুন। 0,0 গ্রহণ করা হবে না।</p>
+                  <RegistrationLocationSelector selected={null} onChange={()=>{}} initialParts={{ divisionId:editDetails.divisionId, districtId:editDetails.districtId, upazilaId:editDetails.upazilaId, policeStationId:editDetails.policeStationId, policeStationName:editDetails.policeStationName, cityCorporationId:editDetails.cityCorporationId, unionOrAreaId:editDetails.unionOrAreaId, municipalityId:editDetails.municipalityId, wardId:editDetails.wardId, wardName:editDetails.wardName, localAreaName:editDetails.localAreaName, villageName:editDetails.villageName, stationName:editDetails.stationName }} initialCoordinates={editDetails.mapLat && editDetails.mapLng && Number.isFinite(Number(editDetails.mapLat)) && Number.isFinite(Number(editDetails.mapLng)) && !(Number(editDetails.mapLat)===0 && Number(editDetails.mapLng)===0) ? {lat:Number(editDetails.mapLat),lng:Number(editDetails.mapLng)} : null} onAddressChange={parts=>{setEditDetails(old=>({...old,...parts}));setEditDetails(old=>({...old,mapLat:'',mapLng:''}));setUserCoordinatesChanged(false);}} onCoordinatesChange={(point)=>{setEditDetails(old=>({...old,mapLat:point?String(point.lat):'',mapLng:point?String(point.lng):''}));setUserCoordinatesChanged(Boolean(point));}} />
+                  <p className="text-[11px] text-[#8BB3A3]">GPS অনিশ্চিত হলে কোনো coordinate সংরক্ষণ হবে না; ঠিকানা বদলালে পুরোনো GPS বাতিল হবে।</p>
                   {saveError && <p role="alert" className="text-xs text-rose-300">{saveError}</p>}
                   <div className="flex flex-wrap gap-2">
                     <button disabled={savingUser} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#7DE0C1] px-4 text-xs font-bold text-[#05241B] disabled:opacity-60"><Save className="h-4 w-4" />{savingUser ? 'সংরক্ষণ হচ্ছে…' : 'পরিবর্তন সংরক্ষণ'}</button>
