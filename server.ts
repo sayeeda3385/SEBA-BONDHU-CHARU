@@ -3253,8 +3253,18 @@ export function createApp() {
             .map((s) => s.trim())
             .filter(Boolean),
       code: `BD-${Math.floor(1000 + Math.random() * 9000)}`,
-      lat: Number(lat) || parent?.lat || 23.8103,
-      lng: Number(lng) || parent?.lng || 90.4125,
+      // Never assign a fabricated default pin. Use a valid supplied point,
+      // otherwise inherit a valid parent point, otherwise keep coordinates missing.
+      lat: Number.isFinite(Number(lat)) && Number(lat) >= 20.5 && Number(lat) <= 26.8 && Number.isFinite(Number(lng)) && Number(lng) >= 88 && Number(lng) <= 93
+        ? Number(lat)
+        : parent && Number.isFinite(parent.lat) && Number.isFinite(parent.lng) && parent.lat >= 20.5 && parent.lat <= 26.8 && parent.lng >= 88 && parent.lng <= 93
+          ? parent.lat
+          : Number.NaN,
+      lng: Number.isFinite(Number(lat)) && Number(lat) >= 20.5 && Number(lat) <= 26.8 && Number.isFinite(Number(lng)) && Number(lng) >= 88 && Number(lng) <= 93
+        ? Number(lng)
+        : parent && Number.isFinite(parent.lat) && Number.isFinite(parent.lng) && parent.lat >= 20.5 && parent.lat <= 26.8 && parent.lng >= 88 && parent.lng <= 93
+          ? parent.lng
+          : Number.NaN,
       status: 'active' as const,
     };
     db.locations.push(loc);
@@ -3278,7 +3288,13 @@ export function createApp() {
     if(parentId!==undefined){const parent=parentId?db.locations.find(x=>x.id===parentId):null;if(parentId&&!parent)return res.status(400).json({error:'Parent location missing'});loc.parentId=parent?.id||null;loc.divisionId=parent?.divisionId||loc.divisionId;loc.districtId=parent?.districtId||(parent?.type==='district'?parent.id:loc.districtId);loc.upazilaId=parent?.upazilaId||(parent?.type==='upazila'?parent.id:null);}
     if(aliases!==undefined)loc.aliases=Array.isArray(aliases)?aliases:String(aliases).split(',').map(x=>x.trim()).filter(Boolean);
     if(status==='active'||status==='inactive')loc.status=status;
-    if(lat!==undefined)loc.lat=Number(lat)||loc.lat;if(lng!==undefined)loc.lng=Number(lng)||loc.lng;
+    if(lat!==undefined||lng!==undefined){
+      const nextLat=lat===undefined?loc.lat:Number(lat), nextLng=lng===undefined?loc.lng:Number(lng);
+      if(!Number.isFinite(nextLat)||!Number.isFinite(nextLng)||nextLat<20.5||nextLat>26.8||nextLng<88||nextLng>93||(nextLat===0&&nextLng===0)){
+        return res.status(400).json({error:'বাংলাদেশের ভেতরের সঠিক Latitude ও Longitude দিন; অনিশ্চিত হলে GPS খালি রাখুন।'});
+      }
+      loc.lat=nextLat;loc.lng=nextLng;
+    }
     appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'LOCATION_UPDATED',entity:'location',entityId:loc.id,summary:`Updated location ${loc.nameBn}`});
     await flushPersistentStore();
     res.json({location:loc});
