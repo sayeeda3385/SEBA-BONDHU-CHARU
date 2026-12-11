@@ -1,5 +1,5 @@
 import { Archive, CheckCircle2, Copy, Edit3, FolderPlus, Globe, KeyRound, MapPin, Megaphone, Pin, Shield, Star, Trash2, Users } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import type {
   AuditLogEntry,
@@ -18,12 +18,13 @@ import type {
   SystemConfig,
   UserAccount,
 } from '../lib/types';
-import { AdminAnalyticsSection } from './AdminAnalyticsSection';
 import { PhonebookContactButton } from './PhonebookContactButton';
-import { PrivateNotesWorkspace } from './PrivateNotesWorkspace';
-import { AdminProfileModal } from './AdminProfileModal';
 import { ProfileImagePicker } from './ProfileImagePicker';
 import { RegistrationLocationSelector, type RegistrationAddressParts } from './RegistrationLocationSelector';
+
+const AdminAnalyticsSection = lazy(() => import('./AdminAnalyticsSection').then((module) => ({ default: module.AdminAnalyticsSection })));
+const PrivateNotesWorkspace = lazy(() => import('./PrivateNotesWorkspace').then((module) => ({ default: module.PrivateNotesWorkspace })));
+const AdminProfileModal = lazy(() => import('./AdminProfileModal').then((module) => ({ default: module.AdminProfileModal })));
 
 export type AdminSection =
   | 'overview'
@@ -563,9 +564,9 @@ export function AdminDashboard({
         </div>
       )}
 
-      {(currentUser.role === 'admin' || currentUser.role === 'super_admin') && <RecoveryCodeManager />}\n\n      {section === 'analytics' && <AdminAnalyticsSection />}
+      {(currentUser.role === 'admin' || currentUser.role === 'super_admin') && <RecoveryCodeManager />}\n\n      {section === 'analytics' && <Suspense fallback={<div className="p-6 text-center text-sm text-[#BBD6CB]">অ্যানালিটিক্স লোড হচ্ছে…</div>}><AdminAnalyticsSection /></Suspense>}
 
-      {section === 'private-notes' && currentUser.role === 'super_admin' && <PrivateNotesWorkspace />}
+      {section === 'private-notes' && currentUser.role === 'super_admin' && <Suspense fallback={<div className="p-6 text-center text-sm text-[#BBD6CB]">ব্যক্তিগত নোট লোড হচ্ছে…</div>}><PrivateNotesWorkspace /></Suspense>}
 
       {section === 'categories' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1997,6 +1998,7 @@ export function AdminDashboard({
         </div>
       )}
       {profileToView && (
+        <Suspense fallback={<div className="p-6 text-center text-sm text-[#BBD6CB]">প্রোফাইল লোড হচ্ছে…</div>}>
         <AdminProfileModal
           user={profileToView.user}
           provider={profileToView.provider}
@@ -2010,6 +2012,7 @@ export function AdminDashboard({
             setNotice('ব্যবহারকারীর প্রোফাইল সফলভাবে আপডেট হয়েছে।');
           }}
         />
+        </Suspense>
       )}
     </div>
   );
