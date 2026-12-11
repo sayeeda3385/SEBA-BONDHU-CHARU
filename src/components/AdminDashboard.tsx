@@ -386,7 +386,7 @@ export function AdminDashboard({
       setNotice(
         res.deduplicated
           ? 'বিদ্যমান মোবাইল নম্বরের সাথে নতুন প্রোফাইল যুক্ত (Deduplicate) হয়েছে!'
-          : 'নতুন কর্মী/দোকান তৈরি হয়েছে; যাচাইয়ের জন্য Review Inbox-এ পাঠানো হয়েছে।'
+          : 'নতুন কর্মী/দোকান তৈরি হয়েছে এবং সরাসরি লাইভ হয়েছে।'
       );
       onRefreshCatalog();
       loadAdminData();
