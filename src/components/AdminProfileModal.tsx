@@ -89,9 +89,9 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
     setSaveNotice('');
     try {
       const phoneNumbers = [editPhone, ...editMobileNumbers].map((value) => value.trim()).filter(Boolean);
-      const normalizePhone = (value: string) => value.replace(/[\\s()-]/g, '').replace(/^\\+?88/, '');
+      const normalizePhone = (value: string) => value.replace(/[\s()-]/g, '').replace(/^\+?88/, '');
       const normalizedPhones = phoneNumbers.map(normalizePhone);
-      if (normalizedPhones.some((value) => !/^01[3-9]\\d{8}$/.test(value))) throw new Error('প্রতিটি মোবাইল নম্বর ১১ সংখ্যার বাংলাদেশি নম্বর হতে হবে।');
+      if (normalizedPhones.some((value) => !/^01[3-9]\d{8}$/.test(value))) throw new Error('প্রতিটি মোবাইল নম্বর ১১ সংখ্যার বাংলাদেশি নম্বর হতে হবে।');
       if (new Set(normalizedPhones).size !== normalizedPhones.length) throw new Error('একই মোবাইল নম্বর একাধিকবার দেওয়া যাবে না।');
       const latitude = editDetails.mapLat.trim() === '' ? null : Number(editDetails.mapLat);
       const longitude = editDetails.mapLng.trim() === '' ? null : Number(editDetails.mapLng);
@@ -123,9 +123,9 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
     setSavingProvider(true); setSaveError(''); setSaveNotice('');
     try {
       const phoneNumbers = [providerPhone, ...providerPhones].map((value) => value.trim()).filter(Boolean);
-      const normalizePhone = (value: string) => value.replace(/[\\s()-]/g, '').replace(/^\\+?88/, '');
+      const normalizePhone = (value: string) => value.replace(/[\s()-]/g, '').replace(/^\+?88/, '');
       const normalizedPhones = phoneNumbers.map(normalizePhone);
-      if (normalizedPhones.some((value) => !/^01[3-9]\\d{8}$/.test(value))) throw new Error('প্রতিটি মোবাইল নম্বর ১১ সংখ্যার বাংলাদেশি নম্বর হতে হবে।');
+      if (normalizedPhones.some((value) => !/^01[3-9]\d{8}$/.test(value))) throw new Error('প্রতিটি মোবাইল নম্বর ১১ সংখ্যার বাংলাদেশি নম্বর হতে হবে।');
       if (new Set(normalizedPhones).size !== normalizedPhones.length) throw new Error('একই মোবাইল নম্বর একাধিকবার দেওয়া যাবে না।');
       const lat = providerLat.trim() ? Number(providerLat) : undefined;
       const lng = providerLng.trim() ? Number(providerLng) : undefined;
