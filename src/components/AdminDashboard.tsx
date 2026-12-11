@@ -1317,9 +1317,13 @@ export function AdminDashboard({
                           aria-label={`${u.fullName} রোল`}
                           value={u.role}
                           onChange={async (e) => {
-                            await api.adminSetUserRole(u.id, e.target.value);
-                            setNotice(`${u.fullName}-এর রোল আপডেট হয়েছে।`);
-                            loadAdminData();
+                            try {
+                              await api.adminSetUserRole(u.id, e.target.value);
+                              await loadAdminData();
+                              setNotice(`${u.fullName}-এর রোল আপডেট হয়েছে।`);
+                            } catch (err) {
+                              setError(err instanceof Error ? err.message : 'রোল পরিবর্তন করা যায়নি।');
+                            }
                           }}
                           className="px-2 py-1 text-xs bg-[#081D16] border border-[#235643] rounded-md text-[#F1F7F4]"
                         >
@@ -1341,9 +1345,14 @@ export function AdminDashboard({
                         <button
                           type="button"
                           onClick={async () => {
-                            const next = u.accountStatus === 'suspended' ? 'active' : 'suspended';
-                            await api.adminSetUserStatus(u.id, next);
-                            loadAdminData();
+                            try {
+                              const next = u.accountStatus === 'suspended' ? 'active' : 'suspended';
+                              await api.adminSetUserStatus(u.id, next);
+                              await loadAdminData();
+                              setNotice(`${u.fullName}-এর অ্যাকাউন্ট স্ট্যাটাস আপডেট হয়েছে।`);
+                            } catch (err) {
+                              setError(err instanceof Error ? err.message : 'অ্যাকাউন্ট স্ট্যাটাস পরিবর্তন করা যায়নি।');
+                            }
                           }}
                           className={`px-3 py-1 rounded-md text-[11px] font-semibold ${
                             u.accountStatus === 'suspended'
@@ -1351,7 +1360,7 @@ export function AdminDashboard({
                               : 'bg-rose-950/60 text-rose-200 border border-rose-500/40'
                           }`}
                         >
-                          {u.accountStatus === 'suspended' ? 'Reactivate' : 'Suspend'}
+                          {u.accountStatus === 'suspended' ? 'পুনরায় চালু' : 'স্থগিত করুন'}
                         </button>
                       )}
                     </td>
