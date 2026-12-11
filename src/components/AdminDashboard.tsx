@@ -145,6 +145,7 @@ export function AdminDashboard({
   const [wrkRadius, setWrkRadius] = useState('12');
   const [wrkExtraPhones, setWrkExtraPhones] = useState<string[]>(['', '', '', '']);
   const [wrkInitialPassword, setWrkInitialPassword] = useState('');
+  const [wrkConfirmPassword, setWrkConfirmPassword] = useState('');
   const [wrkProfileImage, setWrkProfileImage] = useState('');
   const [wrkSkills, setWrkSkills] = useState('');
   const [wrkBio, setWrkBio] = useState('');
@@ -327,6 +328,8 @@ export function AdminDashboard({
     }
     try {
       if (wrkKind === 'shop' && wrkOwnerName.trim().length < 2) throw new Error('দোকানের মালিকের পূর্ণ নাম লিখুন।');
+      if (wrkInitialPassword && wrkInitialPassword.length < 6) throw new Error('প্রাথমিক পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');
+      if (wrkInitialPassword !== wrkConfirmPassword) throw new Error('প্রাথমিক পাসওয়ার্ড ও নিশ্চিতকরণ পাসওয়ার্ড মিলছে না।');
       if (!wrkAddr.trim()) throw new Error('বিস্তারিত ঠিকানা লিখুন।');
       const phoneNumbers = [wrkPhone.trim(), ...wrkExtraPhones.map((value) => value.trim()).filter(Boolean)];
       if (phoneNumbers.length > 5) throw new Error('প্রধান নম্বরসহ সর্বোচ্চ ৫টি মোবাইল নম্বর দেওয়া যাবে।');
@@ -369,6 +372,7 @@ export function AdminDashboard({
       setWrkRadius('12');
       setWrkExtraPhones(['', '', '', '']);
       setWrkInitialPassword('');
+      setWrkConfirmPassword('');
       setWrkProfileImage('');
       setWrkSkills('');
       setWrkBio('');
@@ -796,7 +800,8 @@ export function AdminDashboard({
             </div>
             {wrkKind === 'shop' && <><input required minLength={2} value={wrkOwnerName} onChange={(e) => setWrkOwnerName(e.target.value)} placeholder="দোকানের মালিকের পূর্ণ নাম *" className={inputClass} /><input value={wrkShopType} onChange={(e) => setWrkShopType(e.target.value)} placeholder="দোকানের ধরন / ব্যবসার বিভাগ" className={inputClass} /></>}
             <ProfileImagePicker value={wrkProfileImage} onChange={setWrkProfileImage} label="কর্মী / দোকানের প্রোফাইল ছবি" />
-            <input type="password" minLength={6} value={wrkInitialPassword} onChange={(e) => setWrkInitialPassword(e.target.value)} placeholder="নতুন অ্যাকাউন্টের প্রাথমিক পাসওয়ার্ড (বিদ্যমান অ্যাকাউন্ট হলে লাগবে না)" className={inputClass} />
+            <input type="password" minLength={6} value={wrkInitialPassword} onChange={(e) => setWrkInitialPassword(e.target.value)} placeholder="প্রাথমিক পাসওয়ার্ড (নতুন অ্যাকাউন্টে)" className={inputClass} />
+            {wrkInitialPassword && <input type="password" minLength={6} required value={wrkConfirmPassword} onChange={(e) => setWrkConfirmPassword(e.target.value)} placeholder="প্রাথমিক পাসওয়ার্ড নিশ্চিত করুন *" className={inputClass} /> }
             <fieldset className="space-y-2 rounded-xl border border-[#235643] p-3">
               <legend className="px-1 text-xs font-semibold text-[#C7DFD4]">সেবা ক্যাটাগরি (এক বা একাধিক নির্বাচন করুন) *</legend>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto">
