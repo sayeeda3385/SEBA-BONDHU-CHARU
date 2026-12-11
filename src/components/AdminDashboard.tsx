@@ -360,7 +360,7 @@ export function AdminDashboard({
         baseRate: Number(wrkRate) || 0,
         travelFeeBase: wrkMode === 'shop' ? 0 : Number(wrkTravel) || 0,
         maxTravelRadiusKm: wrkMode === 'shop' ? 0 : Number(wrkRadius) || 0,
-        skills: wrkSkills.split(/[,;\\n]+/).map((value) => value.trim()).filter(Boolean),
+        skills: wrkSkills.split(/[,;\n]+/).map((value) => value.trim()).filter(Boolean),
         experienceYears: Number(wrkExperienceYears) || 0,
         bioBn: wrkBio.trim(),
         openingHours: wrkOpeningHours.trim(),
