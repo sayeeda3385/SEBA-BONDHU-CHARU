@@ -2790,7 +2790,9 @@ export function createApp() {
     }
     // Keep account and provider coordinates in sync. A changed address invalidates
     // the previous pin even if a stale client accidentally submits old coordinates.
-    if(providerAddressChanged){
+    // A changed address invalidates the old pin, but a fresh GPS/map pin
+    // explicitly selected in this same edit must be retained and synchronized.
+    if(providerAddressChanged && lat===undefined && lng===undefined){
       p.lat=Number.NaN;p.lng=Number.NaN;p.coordinateAccuracy='unknown';p.mapLocationPrecision='unknown';
       delete p.mapLocationLabel;delete p.mapGeocodeDetail;
       if(linkedProviderUser){linkedProviderUser.mapLat=null;linkedProviderUser.mapLng=null;}
