@@ -177,7 +177,7 @@ export function AdminDashboard({
   const [admPassword, setAdmPassword] = useState('');
   const [admConfirmPassword, setAdmConfirmPassword] = useState('');
   const [admAddress, setAdmAddress] = useState<LocationSearchResult | null>(null);
-  const [admAcceptedTerms, setAdmAcceptedTerms] = useState(true);
+  const [admAcceptedTerms, setAdmAcceptedTerms] = useState(false);
   const [admRole, setAdmRole] = useState<'admin' | 'super_admin'>('admin');
   const [admProfileImage, setAdmProfileImage] = useState('');
   const [admAddressParts, setAdmAddressParts] = useState<RegistrationAddressParts>({ divisionId: '', districtId: '', upazilaId: '', policeStationId: '', policeStationName: '', cityCorporationId: '', unionOrAreaId: '', municipalityId: '', wardId: '', wardName: '', localAreaName: '', villageName: '', stationName: '' });
@@ -1174,7 +1174,7 @@ export function AdminDashboard({
               if(new Set(normalized).size!==normalized.length) throw new Error('একই মোবাইল নম্বর একাধিকবার দেওয়া যাবে না।');
               if(!newUserLocation) throw new Error('পূর্ণ ঠিকানা ও লোকেশন নির্বাচন করুন।');
               if(!newUserAcceptedTerms) throw new Error('শর্তাবলী ও প্রাইভেসি নীতিমালায় সম্মতি দিন।');
-              await api.adminCreateUser({fullName:newUserName.trim(),phone:newUserPhone,mobileNumbers:newUserMobileNumbers.map(value=>value.trim()).filter(Boolean),password:newUserPassword,role:newUserRole,profileImageUrl:newUserProfileImage||undefined,locationId:newUserLocation.location.id,...newUserAddressParts,detailedAddress:newUserDetailedAddress.trim(),mapLat:newUserGps?.lat,mapLng:newUserGps?.lng,mapLocationPrecision:newUserGps?.precision});
+              await api.adminCreateUser({fullName:newUserName.trim(),phone:newUserPhone,mobileNumbers:newUserMobileNumbers.map(value=>value.trim()).filter(Boolean),password:newUserPassword,role:newUserRole,profileImageUrl:newUserProfileImage||undefined,locationId:newUserLocation.location.id,...newUserAddressParts,detailedAddress:newUserDetailedAddress.trim(),mapLat:newUserGps?.lat,mapLng:newUserGps?.lng,mapLocationPrecision:newUserGps?.precision,acceptedTerms:newUserAcceptedTerms});
               setNewUserName('');setNewUserPhone('');setNewUserMobileNumbers(['','','','']);setNewUserPassword('');setNewUserConfirmPassword('');setNewUserProfileImage('');setNewUserLocation(null);setNewUserAddressParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',cityCorporationId:'',unionOrAreaId:'',municipalityId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});setNewUserDetailedAddress('');setNewUserGps(null);setNewUserAcceptedTerms(false);
               setNotice('নতুন ইউজার তৈরি হয়েছে।');await loadAdminData();
             } catch(err:unknown){setError(err instanceof Error?err.message:'ইউজার তৈরি ব্যর্থ।');}
@@ -1237,6 +1237,7 @@ export function AdminDashboard({
                     mapLat: admGps?.lat,
                     mapLng: admGps?.lng,
                     mapLocationPrecision: admGps?.precision,
+                    acceptedTerms: admAcceptedTerms,
                   });
                   setAdmName('');
                   setAdmPhone('');
