@@ -15,6 +15,14 @@ interface AuthModalProps {
   onSuccess: (user: UserAccount) => void;
 }
 
+function validateBangladeshPhoneNumbers(primary: string, additional: string[]) {
+  const numbers = [primary, ...additional].map((value) => value.trim()).filter(Boolean);
+  if (numbers.length > 5) throw new Error('প্রধান নম্বরসহ সর্বোচ্চ ৫টি মোবাইল নম্বর দেওয়া যাবে।');
+  const normalized = numbers.map((value) => value.replace(/[\s()-]/g, '').replace(/^\+?88/, ''));
+  if (normalized.some((value) => !/^01[3-9]\d{8}$/.test(value))) throw new Error('প্রতিটি মোবাইল নম্বর ১১ সংখ্যার বাংলাদেশি নম্বর হতে হবে।');
+  if (new Set(normalized).size !== normalized.length) throw new Error('একই মোবাইল নম্বর একাধিকবার দেওয়া যাবে না।');
+}
+
 export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: AuthModalProps) {
   const [mode, setMode] = useState<AuthModalMode>(initialMode);
   const [phone, setPhone] = useState('');
@@ -138,6 +146,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
     setError('');
     setLoading(true);
     try {
+      validateBangladeshPhoneNumbers(phone, mobileNumbers);
       if (!addressLocation) throw new Error('আপনার পূর্ণ লোকেশন নির্বাচন করুন।');
       if (role === 'shop_owner' && shopName.trim().length < 2) throw new Error('দোকান / প্রতিষ্ঠানের নাম কমপক্ষে ২ অক্ষরে লিখুন।');
       if (role !== 'customer' && providerCategoryIds.length === 0) throw new Error('কমপক্ষে একটি সেবা ক্যাটাগরি নির্বাচন করুন।');
@@ -204,6 +213,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
     setError('');
     setLoading(true);
     try {
+      validateBangladeshPhoneNumbers(phone, mobileNumbers);
       const res = await api.setupCreator({
         fullName,
         phone,
