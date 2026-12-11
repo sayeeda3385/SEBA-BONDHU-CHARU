@@ -188,6 +188,8 @@ export const api = {
     phone: string;
     mobileNumbers?: string[];
     email?: string;
+    profileImageUrl?: string;
+    acceptedTerms: boolean;
     password: string;
     confirmPassword: string;
     setupCode?: string;
