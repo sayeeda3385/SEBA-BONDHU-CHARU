@@ -76,6 +76,7 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
   }, [initialCoordinates?.lat, initialCoordinates?.lng]);
 
   function captureDeviceGps() {
+    clearCoordinates();
     if (!navigator.geolocation) { setGpsError('এই ডিভাইসে GPS সুবিধা পাওয়া যাচ্ছে না।'); return; }
     setDeviceGpsLoading(true); setGpsError('');
     navigator.geolocation.getCurrentPosition(
