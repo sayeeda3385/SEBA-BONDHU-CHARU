@@ -357,6 +357,7 @@ export function AdminDashboard({
         locationId: wrkLocation.location.id,
         ...wrkAddressParts,
         addressBn: fullAddress,
+        detailedAddress: wrkAddr.trim(),
         baseRate: Number(wrkRate) || 0,
         travelFeeBase: wrkMode === 'shop' ? 0 : Number(wrkTravel) || 0,
         maxTravelRadiusKm: wrkMode === 'shop' ? 0 : Number(wrkRadius) || 0,
