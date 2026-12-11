@@ -328,7 +328,14 @@ export function AdminDashboard({
     try {
       if (wrkKind === 'shop' && wrkOwnerName.trim().length < 2) throw new Error('দোকানের মালিকের পূর্ণ নাম লিখুন।');
       if (!wrkAddr.trim()) throw new Error('বিস্তারিত ঠিকানা লিখুন।');
-      const phoneNumbers = [wrkPhone.trim(), ...wrkExtraPhonesText.split(/[,;\\n]+/).map((value) => value.trim()).filter(Boolean)].slice(0, 5);
+      const phoneNumbers = [wrkPhone.trim(), ...wrkExtraPhonesText.split(/[,;\n]+/).map((value) => value.trim()).filter(Boolean)];
+      if (phoneNumbers.length > 5) throw new Error('প্রধান নম্বরসহ সর্বোচ্চ ৫টি মোবাইল নম্বর দেওয়া যাবে।');
+      const normalizePhone = (value: string) => value.replace(/[\s()-]/g, '').replace(/^\+?88/, '');
+      const normalizedPhones = phoneNumbers.map(normalizePhone);
+      if (normalizedPhones.some((value) => !/^01[3-9]\d{8}$/.test(value))) throw new Error('প্রতিটি মোবাইল নম্বর ১১ সংখ্যার বাংলাদেশি নম্বর হতে হবে (01XXXXXXXXX বা +8801XXXXXXXXX)।');
+      if (new Set(normalizedPhones).size !== normalizedPhones.length) throw new Error('একই মোবাইল নম্বর একাধিকবার দেওয়া যাবে না।');
+      if (!wrkCatId || !categories.some((category) => category.id === wrkCatId && category.status === 'active')) throw new Error('একটি সক্রিয় সেবা ক্যাটাগরি নির্বাচন করুন।');
+      if (wrkGps && (!Number.isFinite(wrkGps.lat) || !Number.isFinite(wrkGps.lng) || wrkGps.lat < 20.5 || wrkGps.lat > 26.8 || wrkGps.lng < 88 || wrkGps.lng > 93 || (wrkGps.lat === 0 && wrkGps.lng === 0))) throw new Error('GPS অবস্থানটি গ্রহণযোগ্য নয়; সঠিক পিন নির্বাচন করুন অথবা GPS খালি রাখুন।');
       const fullAddress = [wrkLocation.displayBn, wrkAddressParts.policeStationName, wrkAddressParts.villageName, wrkAddressParts.localAreaName, wrkAddressParts.wardName, wrkAddressParts.stationName, wrkAddr.trim()].filter(Boolean).join(' · ');
       const res = await api.adminCreateWorkerOrShop({
         entityKind: wrkKind,
