@@ -2342,6 +2342,30 @@ export function createApp() {
     if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       return res.status(400).json({ error: 'সঠিক ইমেইল ঠিকানা লিখুন।' });
     }
+    // Validate every optional field before mutating the in-memory database.
+    // A rejected request must never persist a partially updated profile.
+    if (profileImageUrl !== undefined && (typeof profileImageUrl !== 'string' || (profileImageUrl !== '' && (!profileImageUrl.startsWith('data:image/') || profileImageUrl.length > 950_000)))) {
+      return res.status(400).json({ error: 'প্রোফাইল ছবি সঠিক নয় বা ৯৫০ KB সীমা অতিক্রম করেছে।' });
+    }
+    if (locationId && !db.locations.some((item) => item.id === locationId)) {
+      return res.status(400).json({ error: 'নির্বাচিত ঠিকানা পাওয়া যায়নি।' });
+    }
+    const parsedStartingWage = startingWage === undefined ? undefined : startingWage === null || startingWage === '' ? null : Number(startingWage);
+    if (parsedStartingWage !== undefined && parsedStartingWage !== null && (!Number.isFinite(parsedStartingWage) || parsedStartingWage < 0)) {
+      return res.status(400).json({ error: 'শুরুর মজুরি সঠিক নয়।' });
+    }
+    let parsedCoordinates: { lat: number; lng: number } | null | undefined;
+    if (mapLat !== undefined || mapLng !== undefined) {
+      if ((mapLat === null && mapLng === null) || (mapLat === '' && mapLng === '')) {
+        parsedCoordinates = null;
+      } else {
+        const lat = Number(mapLat), lng = Number(mapLng);
+        if (!Number.isFinite(lat) || lat < 20.5 || lat > 26.8 || !Number.isFinite(lng) || lng < 88 || lng > 93 || (lat === 0 && lng === 0)) {
+          return res.status(400).json({ error: 'বাংলাদেশের ভেতরের সঠিক GPS স্থানাঙ্ক দিন অথবা দুটো ঘরই খালি রাখুন।' });
+        }
+        parsedCoordinates = { lat, lng };
+      }
+    }
     const phoneChanged = target.phoneNormalized !== normalizedPhone.normalized;
     target.fullName = fullName.trim();
     target.phoneNormalized = normalizedPhone.normalized;
@@ -2356,22 +2380,19 @@ export function createApp() {
     if (cleanEmail) target.email = cleanEmail;
     else delete target.email;
     if (profileImageUrl !== undefined) {
-      if (typeof profileImageUrl !== 'string' || (profileImageUrl !== '' && (!profileImageUrl.startsWith('data:image/') || profileImageUrl.length > 950_000))) {
-        return res.status(400).json({ error: 'প্রোফাইল ছবি সঠিক নয় বা ৯৫০ KB সীমা অতিক্রম করেছে।' });
-      }
       if (profileImageUrl) target.profileImageUrl = profileImageUrl;
       else delete target.profileImageUrl;
     }
     if (shopName !== undefined) target.shopName = String(shopName).trim().slice(0,120);
     if (shopType !== undefined) target.shopType = String(shopType).trim().slice(0,120);
-    if (locationId !== undefined) { if (locationId && !db.locations.some((item)=>item.id===locationId)) return res.status(400).json({error:'নির্বাচিত ঠিকানা পাওয়া যায়নি।'}); target.locationId = locationId || null; }
+    if (locationId !== undefined) target.locationId = locationId || null;
     for (const [key,value] of Object.entries({divisionId,districtId,upazilaId,policeStationId,policeStationName,municipalityId,cityCorporationId,unionOrAreaId,wardId,wardName,localAreaName,villageName,stationName,detailedAddress}) as Array<[string, unknown]>) {
       if (value !== undefined) (target as any)[key] = typeof value === 'string' ? value.trim().slice(0,500) : value;
     }
-    if (startingWage !== undefined) { const wage = startingWage === null || startingWage === '' ? null : Number(startingWage); if (wage !== null && (!Number.isFinite(wage) || wage < 0)) return res.status(400).json({error:'শুরুর মজুরি সঠিক নয়।'}); target.startingWage = wage; }
-    if (mapLat !== undefined || mapLng !== undefined) {
-      if (mapLat === null && mapLng === null || mapLat === '' && mapLng === '') { target.mapLat = null; target.mapLng = null; }
-      else { const lat = Number(mapLat), lng = Number(mapLng); if (!Number.isFinite(lat) || lat < 20.5 || lat > 26.8 || !Number.isFinite(lng) || lng < 88 || lng > 93 || (lat===0 && lng===0)) return res.status(400).json({error:'বাংলাদেশের ভেতরের সঠিক GPS স্থানাঙ্ক দিন অথবা দুটো ঘরই খালি রাখুন।'}); target.mapLat=lat; target.mapLng=lng; }
+    if (parsedStartingWage !== undefined) target.startingWage = parsedStartingWage;
+    if (parsedCoordinates !== undefined) {
+      target.mapLat = parsedCoordinates?.lat ?? null;
+      target.mapLng = parsedCoordinates?.lng ?? null;
     }
     if (phoneChanged) target.phoneVerificationStatus = 'unverified';
     target.updatedAt = new Date().toISOString();
