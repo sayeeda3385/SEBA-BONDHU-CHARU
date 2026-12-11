@@ -153,7 +153,7 @@ export function AdminDashboard({
   const [wrkGps, setWrkGps] = useState<{ lat: number; lng: number; precision: 'exact' | 'area' } | null>(null);
   const [wrkAddressParts, setWrkAddressParts] = useState<RegistrationAddressParts>({ divisionId: '', districtId: '', upazilaId: '', policeStationId: '', policeStationName: '', cityCorporationId: '', unionOrAreaId: '', municipalityId: '', wardId: '', wardName: '', localAreaName: '', villageName: '', stationName: '' });
   const [wrkMode, setWrkMode] = useState<ServiceLocationType>('both');
-  const [wrkCatId, setWrkCatId] = useState(categories[0]?.id || 'cat-electric');
+  const [wrkCatIds, setWrkCatIds] = useState<string[]>([]);
   const [wrkLocation, setWrkLocation] = useState<LocationSearchResult | null>(null);
   const [wrkRate, setWrkRate] = useState('500');
   const [wrkTravel, setWrkTravel] = useState('100');
@@ -334,7 +334,7 @@ export function AdminDashboard({
       const normalizedPhones = phoneNumbers.map(normalizePhone);
       if (normalizedPhones.some((value) => !/^01[3-9]\d{8}$/.test(value))) throw new Error('প্রতিটি মোবাইল নম্বর ১১ সংখ্যার বাংলাদেশি নম্বর হতে হবে (01XXXXXXXXX বা +8801XXXXXXXXX)।');
       if (new Set(normalizedPhones).size !== normalizedPhones.length) throw new Error('একই মোবাইল নম্বর একাধিকবার দেওয়া যাবে না।');
-      if (!wrkCatId || !categories.some((category) => category.id === wrkCatId && category.status === 'active')) throw new Error('একটি সক্রিয় সেবা ক্যাটাগরি নির্বাচন করুন।');
+      if (wrkCatIds.length === 0 || wrkCatIds.some((id) => !categories.some((category) => category.id === id && category.status === 'active'))) throw new Error('অন্তত একটি সক্রিয় সেবা ক্যাটাগরি নির্বাচন করুন।');
       if (wrkGps && (!Number.isFinite(wrkGps.lat) || !Number.isFinite(wrkGps.lng) || wrkGps.lat < 20.5 || wrkGps.lat > 26.8 || wrkGps.lng < 88 || wrkGps.lng > 93 || (wrkGps.lat === 0 && wrkGps.lng === 0))) throw new Error('GPS অবস্থানটি গ্রহণযোগ্য নয়; সঠিক পিন নির্বাচন করুন অথবা GPS খালি রাখুন।');
       const fullAddress = [wrkLocation.displayBn, wrkAddressParts.policeStationName, wrkAddressParts.villageName, wrkAddressParts.localAreaName, wrkAddressParts.wardName, wrkAddressParts.stationName, wrkAddr.trim()].filter(Boolean).join(' · ');
       const res = await api.adminCreateWorkerOrShop({
@@ -349,7 +349,7 @@ export function AdminDashboard({
         mapLat: wrkGps?.lat,
         mapLng: wrkGps?.lng,
         mapLocationPrecision: wrkGps?.precision,
-        categoryIds: [wrkCatId],
+        categoryIds: wrkCatIds,
         serviceMode: wrkMode,
         locationId: wrkLocation.location.id,
         ...wrkAddressParts,
@@ -788,17 +788,26 @@ export function AdminDashboard({
             {wrkKind === 'shop' && <><input required minLength={2} value={wrkOwnerName} onChange={(e) => setWrkOwnerName(e.target.value)} placeholder="দোকানের মালিকের পূর্ণ নাম *" className={inputClass} /><input value={wrkShopType} onChange={(e) => setWrkShopType(e.target.value)} placeholder="দোকানের ধরন / ব্যবসার বিভাগ" className={inputClass} /></>}
             <ProfileImagePicker value={wrkProfileImage} onChange={setWrkProfileImage} label="কর্মী / দোকানের প্রোফাইল ছবি" />
             <input type="password" minLength={6} value={wrkInitialPassword} onChange={(e) => setWrkInitialPassword(e.target.value)} placeholder="নতুন অ্যাকাউন্টের প্রাথমিক পাসওয়ার্ড (বিদ্যমান অ্যাকাউন্ট হলে লাগবে না)" className={inputClass} />
-            <select
-              value={wrkCatId}
-              onChange={(e) => setWrkCatId(e.target.value)}
-              className={inputClass}
-            >
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nameBn}
-                </option>
-              ))}
-            </select>
+            <fieldset className="space-y-2 rounded-xl border border-[#235643] p-3">
+              <legend className="px-1 text-xs font-semibold text-[#C7DFD4]">সেবা ক্যাটাগরি (এক বা একাধিক নির্বাচন করুন) *</legend>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto">
+                {categories.filter((category) => category.status === 'active').map((category) => (
+                  <label key={category.id} className="flex min-h-9 items-center gap-2 text-xs text-[#D6E9E0]">
+                    <input
+                      type="checkbox"
+                      checked={wrkCatIds.includes(category.id)}
+                      onChange={(event) => setWrkCatIds((current) => event.target.checked
+                        ? [...current, category.id]
+                        : current.filter((id) => id !== category.id))}
+                    />
+                    <span>{category.nameBn} / {category.nameEn}</span>
+                  </label>
+                ))}
+              </div>
+              {categories.filter((category) => category.status === 'active').length === 0 && (
+                <p className="text-xs text-amber-200">সক্রিয় ক্যাটাগরি পাওয়া যায়নি।</p>
+              )}
+            </fieldset>
             <select
               value={wrkMode}
               onChange={(e) => setWrkMode(e.target.value as ServiceLocationType)}
