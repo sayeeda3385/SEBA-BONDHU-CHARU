@@ -111,7 +111,8 @@ export function AdminDashboard({
   const [stats, setStats] = useState<Record<string, number>>({});
   const [sysConfig, setSysConfig] = useState<SystemConfig | null>(null);
   const [users, setUsers] = useState<UserAccount[]>([]);
-  const [profileToView, setProfileToView] = useState<{ user: UserAccount | null; provider: ProviderProfile | null } | null>(null);
+  const [profileToView, setProfileToView] = useState<{ user: UserAccount | null; provider: ProviderProfile | null; startEditing?: boolean } | null>(null);
+  const [userDirectoryFilter, setUserDirectoryFilter] = useState<'all' | 'users' | 'admins'>('all');
   const [resetReqs, setResetReqs] = useState<PasswordResetRequest[]>([]);
   const [recoveryGrant, setRecoveryGrant] = useState<{ requestId: string; token: string; expiresAt: string; warning: string } | null>(null);
   const [locations, setLocations] = useState<LocationSearchResult[]>([]);
@@ -441,6 +442,7 @@ export function AdminDashboard({
 
   const inputClass =
     'w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] focus:outline-none focus:border-emerald-400';
+  const visibleDirectoryUsers = users.filter((u) => userDirectoryFilter === 'all' || (userDirectoryFilter === 'admins' ? ['admin', 'super_admin'].includes(u.role) : !['admin', 'super_admin'].includes(u.role)));
 
   return (
     <div className="space-y-6">
@@ -692,7 +694,10 @@ export function AdminDashboard({
           </form>
 
           <div className="lg:col-span-2 bg-[#0D261D] border border-[#1E4A3A] rounded-2xl overflow-hidden">
-            <table className="w-full text-left text-xs">
+            <div className="flex flex-wrap gap-2 px-4 py-3 border-b border-[#1A4234]">
+              {([['all', `সব (${users.length})`], ['users', `ইউজার (${users.filter((u) => !['admin','super_admin'].includes(u.role)).length})`], ['admins', `অ্যাডমিন (${users.filter((u) => ['admin','super_admin'].includes(u.role)).length})`]] as const).map(([value,label]) => <button key={value} type="button" aria-pressed={userDirectoryFilter === value} onClick={() => setUserDirectoryFilter(value)} className={`min-h-10 rounded-lg border px-4 py-2 text-xs font-bold ${userDirectoryFilter === value ? 'border-emerald-400 bg-emerald-600 text-white' : 'border-[#39765D] bg-[#081D16] text-[#BBD6CB]'}`}>{label}</button>)}
+            </div>
+            <table className="hidden md:table w-full text-left text-xs">
               <thead className="bg-[#081D16] border-b border-[#1A4234] text-[#9CC0B1]">
                 <tr>
                   <th className="px-4 py-3 font-semibold">ক্যাটাগরি/ছবি</th>
@@ -743,6 +748,20 @@ export function AdminDashboard({
                 ))}
               </tbody>
             </table>
+            <div className="md:hidden divide-y divide-[#1A4234]">
+              {visibleDirectoryUsers.map((u) => {
+                const linkedProvider = providers.find((p) => p.userId === u.id || p.phoneNormalized === u.phoneNormalized) || null;
+                return <article key={u.id} className="space-y-3 p-4">
+                  <div className="min-w-0"><div className="break-words text-sm font-bold text-[#F1F7F4]">{u.fullName}</div><div className="break-all font-mono-tabular text-xs text-[#8BB3A3]">{u.phoneNormalized}</div><div className="mt-1 text-xs text-[#BBD6CB]">Role: {u.role} · {u.accountStatus === 'suspended' ? 'স্থগিত' : 'সক্রিয়'} · ফোন: {u.phoneVerificationStatus}</div></div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" onClick={() => setProfileToView({ user: u, provider: linkedProvider })} className="min-h-11 rounded-lg border border-emerald-600/40 bg-[#164B37] px-3 py-2 text-xs font-semibold text-[#B8F3DC]">প্রোফাইল দেখুন</button>
+                    <button type="button" onClick={() => setProfileToView({ user: u, provider: linkedProvider, startEditing: true })} className="min-h-11 rounded-lg border border-emerald-400/50 bg-emerald-600 px-3 py-2 text-xs font-bold text-white"><Edit3 className="mr-1 inline h-4 w-4" />সম্পূর্ণ সম্পাদনা</button>
+                    {u.role !== 'super_admin' && <button type="button" onClick={async () => { try { await api.adminSetUserStatus(u.id, u.accountStatus === 'suspended' ? 'active' : 'suspended'); await loadAdminData(); setNotice(`${u.fullName}-এর অ্যাকাউন্ট স্ট্যাটাস আপডেট হয়েছে।`); } catch (err) { setError(err instanceof Error ? err.message : 'স্ট্যাটাস পরিবর্তন করা যায়নি।'); } }} className={`col-span-2 min-h-10 rounded-lg px-3 py-2 text-xs font-semibold ${u.accountStatus === 'suspended' ? 'bg-[#7DE0C1] text-[#05241B]' : 'border border-rose-500/40 bg-rose-950/60 text-rose-200'}`}>{u.accountStatus === 'suspended' ? 'অ্যাকাউন্ট পুনরায় চালু' : 'অ্যাকাউন্ট স্থগিত'}</button>}
+                  </div>
+                </article>;
+              })}
+              {visibleDirectoryUsers.length === 0 && <p className="p-5 text-center text-sm text-[#9CC0B1]">এই বিভাগে কোনো ব্যবহারকারী নেই।</p>}
+            </div>
           </div>
         </div>
       )}
@@ -1288,7 +1307,7 @@ export function AdminDashboard({
           <div className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl overflow-hidden">
             <div className="px-4 py-3 border-b border-[#1A4234] flex items-center gap-2 bg-[#081D16]">
               <Users className="w-4 h-4 text-[#6EE7B7]" />
-              <span className="text-sm font-bold text-[#F1F7F4]">সকল ব্যবহারকারী ({users.length})</span>
+              <span className="text-sm font-bold text-[#F1F7F4]">{userDirectoryFilter === 'admins' ? 'সকল অ্যাডমিন' : userDirectoryFilter === 'users' ? 'সাধারণ ব্যবহারকারী' : 'সকল ব্যবহারকারী'} ({visibleDirectoryUsers.length})</span>
             </div>
             <table className="w-full text-left text-xs">
               <thead className="bg-[#081D16] border-b border-[#1A4234] text-[#9CC0B1]">
@@ -1300,7 +1319,7 @@ export function AdminDashboard({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1A4234]">
-                {users.map((u) => (
+                {visibleDirectoryUsers.map((u) => (
                   <tr key={u.id} className="hover:bg-[#113327]">
                     <td className="px-4 py-3">
                       <div className="font-semibold text-[#F1F7F4]">{u.fullName}</div>
@@ -1330,7 +1349,8 @@ export function AdminDashboard({
                     </td>
                     <td className="px-4 py-3 text-[#9CC0B1]">{u.phoneVerificationStatus}</td>
                     <td className="px-4 py-3 text-right space-y-1.5">
-                      <button type="button" onClick={() => { const linkedProvider = providers.find((p) => p.userId === u.id || p.phoneNormalized === u.phoneNormalized) || null; setProfileToView({ user: u, provider: linkedProvider }); }} className="mr-2 px-3 py-1 rounded-md bg-[#164B37] text-[#B8F3DC] border border-emerald-600/40 text-[11px] font-semibold">প্রোফাইল</button>
+                      <button type="button" onClick={() => { const linkedProvider = providers.find((p) => p.userId === u.id || p.phoneNormalized === u.phoneNormalized) || null; setProfileToView({ user: u, provider: linkedProvider }); }} className="mr-2 min-h-10 px-3 py-2 rounded-md bg-[#164B37] text-[#B8F3DC] border border-emerald-600/40 text-[11px] font-semibold">প্রোফাইল</button>
+                      <button type="button" onClick={() => { const linkedProvider = providers.find((p) => p.userId === u.id || p.phoneNormalized === u.phoneNormalized) || null; setProfileToView({ user: u, provider: linkedProvider, startEditing: true }); }} className="min-h-10 px-3 py-2 rounded-md bg-emerald-600 text-white border border-emerald-400/50 text-[11px] font-bold"><Edit3 className="inline h-3.5 w-3.5 mr-1" />সম্পূর্ণ সম্পাদনা</button>
                       {u.role !== 'super_admin' && (
                         <button
                           type="button"
@@ -1967,6 +1987,7 @@ export function AdminDashboard({
           user={profileToView.user}
           provider={profileToView.provider}
           categories={categories}
+          startInEditMode={profileToView.startEditing}
           onClose={() => setProfileToView(null)}
           onProviderUpdated={() => { onRefreshCatalog(); loadAdminData(); }}
           onUserUpdated={(updatedUser) => {
