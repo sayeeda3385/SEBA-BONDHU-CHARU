@@ -45,9 +45,10 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
   const [providerTravelFee, setProviderTravelFee] = useState(String(provider?.travelFeeBase || 0));
   const [providerRadius, setProviderRadius] = useState(String(provider?.maxTravelRadiusKm || 0));
   const [providerHours, setProviderHours] = useState(provider?.openingHours || '');
-  const [providerLat, setProviderLat] = useState(provider?.coordinateAccuracy === 'gps' ? String(provider.lat) : '');
+  const [providerLat, setProviderLat] = useState(provider?.coordinateAccuracy === 'gps' || provider?.coordinateAccuracy === 'area' ? String(provider.lat) : '');
   const [providerCoordinatesChanged, setProviderCoordinatesChanged] = useState(false);
-  const [providerLng, setProviderLng] = useState(provider?.coordinateAccuracy === 'gps' ? String(provider.lng) : '');
+  const [providerCoordinatePrecision, setProviderCoordinatePrecision] = useState<'exact' | 'area'>('exact');
+  const [providerLng, setProviderLng] = useState(provider?.coordinateAccuracy === 'gps' || provider?.coordinateAccuracy === 'area' ? String(provider.lng) : '');
   const [providerAvailable, setProviderAvailable] = useState(Boolean(provider?.availableNow));
   const [savingProvider, setSavingProvider] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -79,9 +80,10 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
     setProviderTravelFee(String(provider?.travelFeeBase || 0));
     setProviderRadius(String(provider?.maxTravelRadiusKm || 0));
     setProviderHours(provider?.openingHours || '');
-    setProviderLat(provider?.coordinateAccuracy === 'gps' ? String(provider.lat) : '');
+    setProviderLat(provider?.coordinateAccuracy === 'gps' || provider?.coordinateAccuracy === 'area' ? String(provider.lat) : '');
     setProviderCoordinatesChanged(false);
-    setProviderLng(provider?.coordinateAccuracy === 'gps' ? String(provider.lng) : '');
+    setProviderCoordinatePrecision(provider?.mapLocationPrecision === 'area' || provider?.coordinateAccuracy === 'area' ? 'area' : 'exact');
+    setProviderLng(provider?.coordinateAccuracy === 'gps' || provider?.coordinateAccuracy === 'area' ? String(provider.lng) : '');
     setProviderAvailable(Boolean(provider?.availableNow));
     setEditingProvider(false);
     setSaveError('');
@@ -159,7 +161,7 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
         experienceYears: Number(providerExperience) || 0, baseRate: Number(providerRate) || 0,
         travelFeeBase: Number(providerTravelFee) || 0, maxTravelRadiusKm: Number(providerRadius) || 0,
         openingHours: providerHours, availableNow: providerAvailable,
-        ...(lat !== undefined && lng !== undefined ? { lat, lng, clearCoordinates: false } : { clearCoordinates: true }),
+        ...(lat !== undefined && lng !== undefined ? { lat, lng, mapLocationPrecision: providerCoordinatePrecision, clearCoordinates: false } : { clearCoordinates: true }),
       });
       setEditingProvider(false); setSaveNotice('সেবা প্রদানকারীর তথ্য সংরক্ষণ হয়েছে।'); onProviderUpdated?.();
     } catch (error) { setSaveError(error instanceof Error ? error.message : 'সেবা প্রোফাইল সংরক্ষণ করা যায়নি।'); }
@@ -277,7 +279,7 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
                   <label className="grid gap-1 text-xs text-[#BBD6CB]">প্রধান মোবাইল<input required type="tel" value={providerPhone} onChange={e=>setProviderPhone(e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label>
                   <div className="grid gap-2 sm:grid-cols-2"><p className="sm:col-span-2 text-xs text-[#BBD6CB]">অতিরিক্ত নম্বর (সর্বোচ্চ ৪টি)</p>{providerPhones.map((v,i)=><input key={i} type="tel" value={v} onChange={e=>setProviderPhones(old=>old.map((x,j)=>i===j?e.target.value:x))} placeholder={`বিকল্প নম্বর ${i+1}`} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />)}</div>
                   <label className="grid gap-1 text-xs text-[#BBD6CB]">পূর্ণ ঠিকানা<input value={providerAddress} onChange={e=>{setProviderAddress(e.target.value);setProviderLat('');setProviderLng('');setProviderCoordinatesChanged(false);}} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label>
-                  <RegistrationLocationSelector selected={null} onChange={()=>{}} initialParts={providerAddressParts} initialCoordinates={provider?.coordinateAccuracy === 'gps' && provider.lat != null && provider.lng != null ? {lat:provider.lat,lng:provider.lng} : null} onAddressChange={parts=>{setProviderAddressParts(parts);setProviderLat('');setProviderLng('');setProviderCoordinatesChanged(false);}} onCoordinatesChange={point=>{setProviderLat(point ? String(point.lat) : '');setProviderLng(point ? String(point.lng) : '');setProviderCoordinatesChanged(Boolean(point));}} />
+                  <RegistrationLocationSelector selected={null} onChange={()=>{}} initialParts={providerAddressParts} initialCoordinates={provider?.coordinateAccuracy === 'gps' && provider.lat != null && provider.lng != null ? {lat:provider.lat,lng:provider.lng} : null} onAddressChange={parts=>{setProviderAddressParts(parts);setProviderLat('');setProviderLng('');setProviderCoordinatesChanged(false);}} onCoordinatesChange={(point, precision)=>{setProviderLat(point ? String(point.lat) : '');setProviderLng(point ? String(point.lng) : '');setProviderCoordinatePrecision(precision === 'area' ? 'area' : 'exact');setProviderCoordinatesChanged(Boolean(point));}} />
                   <label className="grid gap-1 text-xs text-[#BBD6CB]">বিস্তারিত ঠিকানা<input value={providerDetailedAddress} onChange={e=>{setProviderDetailedAddress(e.target.value);setProviderLat('');setProviderLng('');setProviderCoordinatesChanged(false);}} placeholder="বাড়ি/হোল্ডিং, রাস্তা, দোকানের বিস্তারিত ঠিকানা" className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label>
                   <fieldset className="grid gap-2"><legend className="text-xs text-[#BBD6CB]">সেবার ক্যাটাগরি</legend><div className="grid grid-cols-2 gap-2">{categories.filter(x=>x.status==='active').map(cat=><label key={cat.id} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={providerCategories.includes(cat.id)} onChange={e=>setProviderCategories(old=>e.target.checked?[...old,cat.id]:old.filter(id=>id!==cat.id))} />{cat.nameBn}</label>)}</div></fieldset>
                   <label className="grid gap-1 text-xs text-[#BBD6CB]">সেবা প্রদানের স্থান<select value={providerMode} onChange={e=>setProviderMode(e.target.value as ProviderProfile['serviceMode'])} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white"><option value="home">হোম সার্ভিস</option><option value="shop">দোকানে সেবা</option><option value="both">উভয়ই</option></select></label>
