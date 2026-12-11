@@ -24,7 +24,6 @@ import { PrivateNotesWorkspace } from './PrivateNotesWorkspace';
 import { AdminProfileModal } from './AdminProfileModal';
 import { ProfileImagePicker } from './ProfileImagePicker';
 import { RegistrationLocationSelector, type RegistrationAddressParts } from './RegistrationLocationSelector';
-import { AddressHierarchySelect } from './AddressHierarchySelect';
 
 export type AdminSection =
   | 'overview'
@@ -180,7 +179,22 @@ export function AdminDashboard({
   const [admAddress, setAdmAddress] = useState<LocationSearchResult | null>(null);
   const [admAcceptedTerms, setAdmAcceptedTerms] = useState(true);
   const [admRole, setAdmRole] = useState<'admin' | 'super_admin'>('admin');
-  const [newUserName,setNewUserName]=useState('');const [newUserPhone,setNewUserPhone]=useState('');const [newUserMobileNumbers,setNewUserMobileNumbers]=useState<string[]>(['','','','']);const [newUserPassword,setNewUserPassword]=useState('');const [newUserRole,setNewUserRole]=useState<'customer'|'provider'|'shop_owner'>('customer');
+  const [admProfileImage, setAdmProfileImage] = useState('');
+  const [admAddressParts, setAdmAddressParts] = useState<RegistrationAddressParts>({ divisionId: '', districtId: '', upazilaId: '', policeStationId: '', policeStationName: '', cityCorporationId: '', unionOrAreaId: '', municipalityId: '', wardId: '', wardName: '', localAreaName: '', villageName: '', stationName: '' });
+  const [admDetailedAddress, setAdmDetailedAddress] = useState('');
+  const [admGps, setAdmGps] = useState<{ lat: number; lng: number; precision: 'exact' | 'area' } | null>(null);
+  const [newUserName,setNewUserName]=useState('');
+  const [newUserPhone,setNewUserPhone]=useState('');
+  const [newUserMobileNumbers,setNewUserMobileNumbers]=useState<string[]>(['','','','']);
+  const [newUserPassword,setNewUserPassword]=useState('');
+  const [newUserConfirmPassword,setNewUserConfirmPassword]=useState('');
+  const [newUserRole,setNewUserRole]=useState<'customer'|'provider'|'shop_owner'>('customer');
+  const [newUserProfileImage,setNewUserProfileImage]=useState('');
+  const [newUserLocation,setNewUserLocation]=useState<LocationSearchResult|null>(null);
+  const [newUserAddressParts,setNewUserAddressParts]=useState<RegistrationAddressParts>({ divisionId: '', districtId: '', upazilaId: '', policeStationId: '', policeStationName: '', cityCorporationId: '', unionOrAreaId: '', municipalityId: '', wardId: '', wardName: '', localAreaName: '', villageName: '', stationName: '' });
+  const [newUserDetailedAddress,setNewUserDetailedAddress]=useState('');
+  const [newUserGps,setNewUserGps]=useState<{lat:number;lng:number;precision:'exact'|'area'}|null>(null);
+  const [newUserAcceptedTerms,setNewUserAcceptedTerms]=useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
 
   // Notice Board CRUD state
@@ -1150,15 +1164,39 @@ export function AdminDashboard({
 
       {section === 'users' && (
         <div className="space-y-6">
-          <form onSubmit={async e=>{e.preventDefault();try{await api.adminCreateUser({fullName:newUserName,phone:newUserPhone,mobileNumbers:newUserMobileNumbers.map(value=>value.trim()).filter(Boolean),password:newUserPassword,role:newUserRole});setNewUserName('');setNewUserPhone('');setNewUserMobileNumbers(['','','','']);setNewUserPassword('');setNotice('নতুন ইউজার তৈরি হয়েছে।');loadAdminData();}catch(err:unknown){setError(err instanceof Error?err.message:'ইউজার তৈরি ব্যর্থ।');}}} className="bg-[#0D261D] border border-emerald-700/40 rounded-2xl p-4 space-y-3">
+          <form onSubmit={async e=>{
+            e.preventDefault();setError('');setNotice('');
+            try {
+              const phones=[newUserPhone,...newUserMobileNumbers].map(value=>value.trim()).filter(Boolean);
+              const normalized=phones.map(value=>value.replace(/[\\s()-]/g,'').replace(/^\\+?88/,''));
+              if(newUserPassword!==newUserConfirmPassword) throw new Error('পাসওয়ার্ড ও নিশ্চিতকরণ পাসওয়ার্ড মিলছে না।');
+              if(normalized.length>5 || normalized.some(value=>!/^01[3-9]\\d{8}$/.test(value))) throw new Error('প্রধান ও বিকল্প প্রতিটি নম্বর ১১ সংখ্যার বাংলাদেশি মোবাইল হতে হবে।');
+              if(new Set(normalized).size!==normalized.length) throw new Error('একই মোবাইল নম্বর একাধিকবার দেওয়া যাবে না।');
+              if(!newUserLocation) throw new Error('পূর্ণ ঠিকানা ও লোকেশন নির্বাচন করুন।');
+              if(!newUserAcceptedTerms) throw new Error('শর্তাবলী ও প্রাইভেসি নীতিমালায় সম্মতি দিন।');
+              await api.adminCreateUser({fullName:newUserName.trim(),phone:newUserPhone,mobileNumbers:newUserMobileNumbers.map(value=>value.trim()).filter(Boolean),password:newUserPassword,role:newUserRole,profileImageUrl:newUserProfileImage||undefined,locationId:newUserLocation.location.id,...newUserAddressParts,detailedAddress:newUserDetailedAddress.trim(),mapLat:newUserGps?.lat,mapLng:newUserGps?.lng,mapLocationPrecision:newUserGps?.precision});
+              setNewUserName('');setNewUserPhone('');setNewUserMobileNumbers(['','','','']);setNewUserPassword('');setNewUserConfirmPassword('');setNewUserProfileImage('');setNewUserLocation(null);setNewUserAddressParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',cityCorporationId:'',unionOrAreaId:'',municipalityId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});setNewUserDetailedAddress('');setNewUserGps(null);setNewUserAcceptedTerms(false);
+              setNotice('নতুন ইউজার তৈরি হয়েছে।');await loadAdminData();
+            } catch(err:unknown){setError(err instanceof Error?err.message:'ইউজার তৈরি ব্যর্থ।');}
+          }} className="bg-[#0D261D] border border-emerald-700/40 rounded-2xl p-4 space-y-3">
             <h3 className="text-sm font-bold text-white">নতুন ইউজার তৈরি করুন</h3>
+            <ProfileImagePicker value={newUserProfileImage} onChange={setNewUserProfileImage} label="ইউজারের প্রোফাইল ছবি (ঐচ্ছিক)" />
             <div className="grid sm:grid-cols-2 gap-2">
-              <input required value={newUserName} onChange={e=>setNewUserName(e.target.value)} placeholder="পূর্ণ নাম" className={inputClass}/>
-              <input required type="tel" value={newUserPhone} onChange={e=>setNewUserPhone(e.target.value)} placeholder="প্রধান মোবাইল 01XXXXXXXXX" className={inputClass}/>
+              <input required minLength={2} value={newUserName} onChange={e=>setNewUserName(e.target.value)} placeholder="পূর্ণ নাম *" className={inputClass}/>
+              <input required type="tel" inputMode="tel" value={newUserPhone} onChange={e=>setNewUserPhone(e.target.value)} placeholder="প্রধান মোবাইল 01XXXXXXXXX *" className={inputClass}/>
               {newUserMobileNumbers.map((value,index)=><input key={index} type="tel" inputMode="tel" value={value} maxLength={17} onChange={e=>setNewUserMobileNumbers(old=>old.map((item,i)=>i===index?e.target.value:item))} placeholder={`বিকল্প মোবাইল ${index+1} (ঐচ্ছিক)`} className={inputClass}/>)}
-              <input required minLength={6} type="password" value={newUserPassword} onChange={e=>setNewUserPassword(e.target.value)} placeholder="প্রাথমিক পাসওয়ার্ড" className={inputClass}/>
-              <div className="flex gap-2"><select value={newUserRole} onChange={e=>setNewUserRole(e.target.value as typeof newUserRole)} className={inputClass}><option value="customer">Customer</option><option value="provider">Provider</option><option value="shop_owner">Shop Owner</option></select><button className="min-h-11 px-3 rounded-lg bg-emerald-600 text-white text-xs font-bold">তৈরি</button></div>
-            </div><p className="text-[11px] text-[#9CC0B1]">নতুন account-এ OTP ছাড়াই password login; ফোন নম্বর unverified হিসেবে থাকবে। Elevated Admin role শুধুমাত্র Super Admin তৈরি করতে পারবেন।</p>
+              <input required minLength={6} type="password" autoComplete="new-password" value={newUserPassword} onChange={e=>setNewUserPassword(e.target.value)} placeholder="প্রাথমিক পাসওয়ার্ড (৬+ অক্ষর) *" className={inputClass}/>
+              <input required minLength={6} type="password" autoComplete="new-password" value={newUserConfirmPassword} onChange={e=>setNewUserConfirmPassword(e.target.value)} placeholder="পাসওয়ার্ড নিশ্চিত করুন *" className={inputClass}/>
+              <select value={newUserRole} onChange={e=>setNewUserRole(e.target.value as typeof newUserRole)} className={inputClass}><option value="customer">Customer</option><option value="provider">Provider Account</option><option value="shop_owner">Shop Owner Account</option></select>
+            </div>
+            <div className="space-y-2 rounded-xl border border-[#235643] p-3">
+              <div className="text-xs font-bold text-[#D6EAE1]">ঠিকানা ও GPS নির্বাচন *</div>
+              <RegistrationLocationSelector selected={newUserLocation} onChange={next=>{if(next?.location.id!==newUserLocation?.location.id)setNewUserGps(null);setNewUserLocation(next);}} initialParts={newUserAddressParts} onAddressChange={parts=>{setNewUserAddressParts(parts);setNewUserGps(null);}} initialCoordinates={newUserGps} onCoordinatesChange={(point,precision)=>setNewUserGps(point?{...point,precision:precision??'area'}:null)}/>
+              <input value={newUserDetailedAddress} onChange={e=>{setNewUserDetailedAddress(e.target.value);setNewUserGps(null);}} placeholder="বাড়ি / রাস্তা / মহল্লা / বিস্তারিত ঠিকানা" className={inputClass}/>
+            </div>
+            <label className="flex items-start gap-2 text-xs text-[#BBD6CB]"><input type="checkbox" checked={newUserAcceptedTerms} onChange={e=>setNewUserAcceptedTerms(e.target.checked)} className="mt-0.5 accent-emerald-400"/><span>ব্যবহারকারীকে সেবা বন্ধু (চারু)-এর শর্তাবলী ও প্রাইভেসি নীতিমালা জানিয়ে সম্মতি নিশ্চিত করেছি। *</span></label>
+            <button className="min-h-11 w-full rounded-lg bg-emerald-600 px-4 text-sm font-bold text-white">নতুন ইউজার তৈরি করুন</button>
+            <p className="text-[11px] text-[#9CC0B1]">OTP ছাড়াই password login; ফোন নম্বর Unverified থাকবে। Admin/Creator role এই ফর্মে দেওয়া যাবে না। Provider/Shop-এর পূর্ণ public service profile তৈরি করতে “Providers” ফর্ম ব্যবহার করুন।</p>
           </form>
 
           {resetReqs.length > 0 && (
@@ -1192,7 +1230,13 @@ export function AdminDashboard({
                     email: admEmail.trim() || undefined,
                     password: admPassword,
                     role: admRole,
+                    profileImageUrl: admProfileImage || undefined,
                     locationId: admAddress.location.id,
+                    ...admAddressParts,
+                    detailedAddress: admDetailedAddress.trim(),
+                    mapLat: admGps?.lat,
+                    mapLng: admGps?.lng,
+                    mapLocationPrecision: admGps?.precision,
                   });
                   setAdmName('');
                   setAdmPhone('');
@@ -1201,6 +1245,10 @@ export function AdminDashboard({
                   setAdmPassword('');
                   setAdmConfirmPassword('');
                   setAdmAddress(null);
+                  setAdmProfileImage('');
+                  setAdmDetailedAddress('');
+                  setAdmGps(null);
+                  setAdmAddressParts({ divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',cityCorporationId:'',unionOrAreaId:'',municipalityId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:'' });
                   setNotice('নতুন অ্যাডমিন / ক্রিয়েটর অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে।');
                   loadAdminData();
                 } catch (err: unknown) {
@@ -1214,8 +1262,9 @@ export function AdminDashboard({
                 <span>নতুন অ্যাডমিন / ক্রিয়েটর তৈরি করুন (Super Admin)</span>
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                <input type="text" required value={admName} onChange={(e) => setAdmName(e.target.value)} placeholder="পূর্ণ নাম *" className={inputClass}/>
-                <input type="tel" required value={admPhone} onChange={(e) => setAdmPhone(e.target.value)} placeholder="মোবাইল 01XXXXXXXXX *" className={inputClass}/>
+                <div className="sm:col-span-2 lg:col-span-3"><ProfileImagePicker value={admProfileImage} onChange={setAdmProfileImage} label="অ্যাডমিন / ক্রিয়েটরের প্রোফাইল ছবি (ঐচ্ছিক)" /></div>
+                <input type="text" required minLength={2} value={admName} onChange={(e) => setAdmName(e.target.value)} placeholder="পূর্ণ নাম *" className={inputClass}/>
+                <input type="tel" required inputMode="tel" value={admPhone} onChange={(e) => setAdmPhone(e.target.value)} placeholder="মোবাইল 01XXXXXXXXX *" className={inputClass}/>
                 <input type="email" value={admEmail} onChange={(e) => setAdmEmail(e.target.value)} placeholder="ইমেইল (ঐচ্ছিক)" className={inputClass}/>
                 <div className="sm:col-span-2 lg:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <p className="sm:col-span-2 text-xs font-semibold text-[#C7DFD4]">অতিরিক্ত মোবাইল নম্বর (ঐচ্ছিক, সর্বোচ্চ ৪টি; মূল নম্বরসহ ৫টি)</p>
@@ -1228,7 +1277,7 @@ export function AdminDashboard({
                 <input type="password" required minLength={6} value={admPassword} onChange={(e) => setAdmPassword(e.target.value)} placeholder="পাসওয়ার্ড (৬+ অক্ষর) *" className={inputClass}/>
                 <input type="password" required minLength={6} value={admConfirmPassword} onChange={(e) => setAdmConfirmPassword(e.target.value)} placeholder="পাসওয়ার্ড নিশ্চিত করুন *" className={inputClass}/>
                 <select value={admRole} onChange={(e) => setAdmRole(e.target.value as 'admin' | 'super_admin')} className={inputClass}><option value="admin">Admin</option><option value="super_admin">Super Admin</option></select>
-                <div className="sm:col-span-2 lg:col-span-3 space-y-2"><label className="block text-xs font-semibold text-[#C7DFD4]">ঠিকানা (বিভাগ → জেলা → উপজেলা/থানা → ইউনিয়ন/ওয়ার্ড) *</label><AddressHierarchySelect selectedLocation={admAddress} onSelectLocation={setAdmAddress}/></div>
+                <div className="sm:col-span-2 lg:col-span-3 space-y-2 rounded-xl border border-[#235643] p-3"><label className="block text-xs font-semibold text-[#C7DFD4]">পূর্ণ ঠিকানা ও GPS নির্বাচন *</label><RegistrationLocationSelector selected={admAddress} onChange={next=>{if(next?.location.id!==admAddress?.location.id)setAdmGps(null);setAdmAddress(next);}} initialParts={admAddressParts} onAddressChange={parts=>{setAdmAddressParts(parts);setAdmGps(null);}} initialCoordinates={admGps} onCoordinatesChange={(point,precision)=>setAdmGps(point?{...point,precision:precision??'area'}:null)}/><input value={admDetailedAddress} onChange={e=>{setAdmDetailedAddress(e.target.value);setAdmGps(null);}} placeholder="বাড়ি / রাস্তা / মহল্লা / বিস্তারিত ঠিকানা" className={inputClass}/></div>
                 <label className="sm:col-span-2 lg:col-span-3 flex items-start gap-2 text-xs text-[#9CC0B1]"><input type="checkbox" checked={admAcceptedTerms} onChange={(e) => setAdmAcceptedTerms(e.target.checked)} className="mt-0.5 accent-emerald-400"/><span>আমি সেবা বন্ধু (চারু)-এর শর্তাবলী ও প্রাইভেসি নীতিমালা মেনে নিচ্ছি।</span></label>
                 <button type="submit" className="sm:col-span-2 lg:col-span-3 w-full px-3.5 py-2.5 text-sm font-semibold bg-[#9A3D12] hover:bg-[#B44B18] text-white rounded-lg">নতুন অ্যাডমিন / ক্রিয়েটর তৈরি করুন</button>
               </div>
