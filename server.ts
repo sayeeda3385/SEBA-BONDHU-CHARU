@@ -628,11 +628,13 @@ export function createApp() {
   });
 
   app.post('/api/auth/setup-creator', async (req, res) => {
-    const { fullName, phone, mobileNumbers, email, password, confirmPassword, setupCode } = req.body || {};
+    const { fullName, phone, mobileNumbers, email, password, confirmPassword, setupCode, profileImageUrl, acceptedTerms } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।' });
     }
+    if (acceptedTerms !== true) return res.status(400).json({ error: 'শর্তাবলী ও প্রাইভেসি নীতিমালায় সম্মতি আবশ্যক।' });
+    if (profileImageUrl !== undefined && (typeof profileImageUrl !== 'string' || profileImageUrl.length > 2_000_000)) return res.status(400).json({ error: 'প্রোফাইল ছবির ফাইলটি গ্রহণযোগ্য নয় বা খুব বড়।' });
     const phoneRes = normalizeBdPhone(String(phone || ''));
     if (!phoneRes.valid || !phoneRes.normalized) {
       return res.status(400).json({ error: phoneRes.error });
@@ -696,6 +698,7 @@ export function createApp() {
       phoneNormalized: phoneRes.normalized,
       mobileNumbers: normalizedAdditionalPhones,
       email: typeof email === 'string' && email.trim() ? email.trim().slice(0, 120) : undefined,
+      profileImageUrl: profileImageUrl || undefined,
       passwordHash: hashPassword(password),
       role: 'super_admin' as const,
       phoneVerificationStatus: 'admin_verified' as const,
