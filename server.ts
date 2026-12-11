@@ -2403,8 +2403,10 @@ export function createApp() {
 
   // Super Admin: create another Admin/Creator account or change user role
   app.post('/api/admin/users', requireAdmin, async (req: AuthedRequest, res) => {
-    const { fullName, phone, mobileNumbers, password, role } = req.body || {};
+    const { fullName, phone, mobileNumbers, password, role, profileImageUrl, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, detailedAddress, mapLat, mapLng, mapLocationPrecision, acceptedTerms } = req.body || {};
     if (!fullName || String(fullName).trim().length < 2) return res.status(400).json({ error: 'নাম লিখুন।' });
+    if (acceptedTerms !== true) return res.status(400).json({ error: 'শর্তাবলী ও প্রাইভেসি নীতিমালায় সম্মতি আবশ্যক।' });
+    if (!locationId || typeof locationId !== 'string') return res.status(400).json({ error: 'পূর্ণ ঠিকানা নির্বাচন করুন।' });
     const pn = normalizeBdPhone(String(phone || ''));
     if (!pn.valid || !pn.normalized) return res.status(400).json({ error: pn.error });
     if (!password || String(password).length < 6) return res.status(400).json({ error: 'পাসওয়ার্ড অন্তত ৬ অক্ষর।' });
@@ -2422,8 +2424,12 @@ export function createApp() {
       if (db.users.some(u => u.phoneNormalized === value || (u.mobileNumbers || []).includes(value)) || db.providers.some(p => p.phoneNormalized === value || (p.additionalPhones || []).includes(value))) return res.status(409).json({ error: 'এই বিকল্প মোবাইল নম্বরটি অন্য অ্যাকাউন্টে ব্যবহৃত হচ্ছে।' });
       normalizedAdditionalPhones.push(value);
     }
+    const parsedLat = mapLat === undefined || mapLat === null || mapLat === '' ? null : Number(mapLat);
+    const parsedLng = mapLng === undefined || mapLng === null || mapLng === '' ? null : Number(mapLng);
+    if ((parsedLat === null) !== (parsedLng === null) || (parsedLat !== null && (!Number.isFinite(parsedLat) || parsedLat < 20.5 || parsedLat > 26.8 || !Number.isFinite(parsedLng) || parsedLng! < 88 || parsedLng! > 93 || (parsedLat === 0 && parsedLng === 0)))) return res.status(400).json({ error: 'GPS coordinate সঠিক নয়; অনিশ্চিত হলে GPS নির্বাচন করবেন না।' });
+    if (profileImageUrl !== undefined && (typeof profileImageUrl !== 'string' || profileImageUrl.length > 2_000_000)) return res.status(400).json({ error: 'প্রোফাইল ছবির ফাইলটি গ্রহণযোগ্য নয় বা খুব বড়।' });
     const now = new Date().toISOString();
-    const user = { id: `usr-${crypto.randomUUID().slice(0, 8)}`, fullName: String(fullName).trim(), phoneNormalized: primary, mobileNumbers: normalizedAdditionalPhones, passwordHash: hashPassword(String(password)), role: role as UserRole, phoneVerificationStatus: 'unverified' as const, accountStatus: 'active' as const, locationId: null, mustChangePassword: true, createdAt: now, updatedAt: now };
+    const user = { id: `usr-${crypto.randomUUID().slice(0, 8)}`, fullName: String(fullName).trim(), phoneNormalized: primary, mobileNumbers: normalizedAdditionalPhones, profileImageUrl: profileImageUrl || undefined, passwordHash: hashPassword(String(password)), role: role as UserRole, phoneVerificationStatus: 'unverified' as const, accountStatus: 'active' as const, locationId, divisionId: divisionId || null, districtId: districtId || null, upazilaId: upazilaId || null, policeStationId: policeStationId || null, policeStationName: policeStationName || '', municipalityId: municipalityId || null, cityCorporationId: cityCorporationId || null, unionOrAreaId: unionOrAreaId || null, wardId: wardId || null, wardName: wardName || '', localAreaName: localAreaName || '', villageName: villageName || '', stationName: stationName || '', detailedAddress: detailedAddress || '', mapLat: parsedLat, mapLng: parsedLng, mapLocationPrecision: parsedLat === null ? null : (mapLocationPrecision === 'exact' ? 'exact' : 'area'), mustChangePassword: true, createdAt: now, updatedAt: now };
     db.users.push(user);
     appendAuditLog({ actorId: req.authUser!.userId, actorName: req.authUser!.fullName, actorRole: req.authUser!.role, action: 'ADMIN_CREATED_USER', entity: 'user', entityId: user.id, summary: `Created user ${user.fullName} as ${user.role}` });
     await flushPersistentStore(); res.status(201).json({ user: sanitizeUser(user) });
@@ -2432,7 +2438,7 @@ export function createApp() {
     if (req.authUser?.role !== 'super_admin') {
       return res.status(403).json({ error: 'নতুন অ্যাডমিন/ক্রিয়েটর তৈরি করতে Super Admin অনুমতি প্রয়োজন।' });
     }
-    const { fullName, phone, mobileNumbers, email, password, role, locationId } = req.body || {};
+    const { fullName, phone, mobileNumbers, email, password, role, locationId, profileImageUrl, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, detailedAddress, mapLat, mapLng, mapLocationPrecision } = req.body || {};
     if (!fullName || String(fullName).trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন।' });
     }
@@ -2467,6 +2473,10 @@ export function createApp() {
       normalizedAdditionalPhones.push(value);
     }
     const assignedRole: UserRole = role === 'super_admin' ? 'super_admin' : 'admin';
+    const parsedLat = mapLat === undefined || mapLat === null || mapLat === '' ? null : Number(mapLat);
+    const parsedLng = mapLng === undefined || mapLng === null || mapLng === '' ? null : Number(mapLng);
+    if ((parsedLat === null) !== (parsedLng === null) || (parsedLat !== null && (!Number.isFinite(parsedLat) || parsedLat < 20.5 || parsedLat > 26.8 || !Number.isFinite(parsedLng) || parsedLng! < 88 || parsedLng! > 93 || (parsedLat === 0 && parsedLng === 0)))) return res.status(400).json({ error: 'GPS coordinate সঠিক নয়।' });
+    if (profileImageUrl !== undefined && (typeof profileImageUrl !== 'string' || profileImageUrl.length > 2_000_000)) return res.status(400).json({ error: 'প্রোফাইল ছবির ফাইলটি গ্রহণযোগ্য নয় বা খুব বড়।' });
     const now = new Date().toISOString();
     const newAdmin = {
       id: `usr-adm-${crypto.randomUUID().slice(0, 6)}`,
@@ -2474,11 +2484,19 @@ export function createApp() {
       phoneNormalized: normalizedPrimaryPhone,
       mobileNumbers: normalizedAdditionalPhones,
       email: typeof email === 'string' && email.trim() ? email.trim().slice(0, 120) : undefined,
+      profileImageUrl: profileImageUrl || undefined,
       passwordHash: hashPassword(String(password)),
       role: assignedRole,
       phoneVerificationStatus: 'admin_verified' as const,
       accountStatus: 'active' as const,
       locationId: typeof locationId === 'string' && locationId.trim() ? locationId.trim() : null,
+      divisionId: divisionId || null, districtId: districtId || null, upazilaId: upazilaId || null,
+      policeStationId: policeStationId || null, policeStationName: policeStationName || '',
+      municipalityId: municipalityId || null, cityCorporationId: cityCorporationId || null,
+      unionOrAreaId: unionOrAreaId || null, wardId: wardId || null, wardName: wardName || '',
+      localAreaName: localAreaName || '', villageName: villageName || '', stationName: stationName || '',
+      detailedAddress: detailedAddress || '', mapLat: parsedLat, mapLng: parsedLng,
+      mapLocationPrecision: parsedLat === null ? null : (mapLocationPrecision === 'exact' ? 'exact' : 'area'),
       savedProviderIds: [],
       createdAt: now,
       updatedAt: now,
