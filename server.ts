@@ -2786,7 +2786,7 @@ export function createApp() {
 
     if(addressBn!==undefined){
       p.addressBn=String(addressBn).trim().slice(0,500);
-      if(linkedProviderUser)linkedProviderUser.detailedAddress=p.addressBn;
+      if(linkedProviderUser&&detailedAddress===undefined)linkedProviderUser.detailedAddress=p.addressBn;
     }
     // Keep account and provider coordinates in sync. A changed address invalidates
     // the previous pin even if a stale client accidentally submits old coordinates.
