@@ -143,7 +143,7 @@ export function AdminDashboard({
   const [wrkOwnerName, setWrkOwnerName] = useState('');
   const [wrkShopType, setWrkShopType] = useState('');
   const [wrkRadius, setWrkRadius] = useState('12');
-  const [wrkExtraPhonesText, setWrkExtraPhonesText] = useState('');
+  const [wrkExtraPhones, setWrkExtraPhones] = useState<string[]>(['', '', '', '']);
   const [wrkInitialPassword, setWrkInitialPassword] = useState('');
   const [wrkProfileImage, setWrkProfileImage] = useState('');
   const [wrkSkills, setWrkSkills] = useState('');
@@ -328,7 +328,7 @@ export function AdminDashboard({
     try {
       if (wrkKind === 'shop' && wrkOwnerName.trim().length < 2) throw new Error('দোকানের মালিকের পূর্ণ নাম লিখুন।');
       if (!wrkAddr.trim()) throw new Error('বিস্তারিত ঠিকানা লিখুন।');
-      const phoneNumbers = [wrkPhone.trim(), ...wrkExtraPhonesText.split(/[,;\n]+/).map((value) => value.trim()).filter(Boolean)];
+      const phoneNumbers = [wrkPhone.trim(), ...wrkExtraPhones.map((value) => value.trim()).filter(Boolean)];
       if (phoneNumbers.length > 5) throw new Error('প্রধান নম্বরসহ সর্বোচ্চ ৫টি মোবাইল নম্বর দেওয়া যাবে।');
       const normalizePhone = (value: string) => value.replace(/[\s()-]/g, '').replace(/^\+?88/, '');
       const normalizedPhones = phoneNumbers.map(normalizePhone);
@@ -367,7 +367,7 @@ export function AdminDashboard({
       setWrkOwnerName('');
       setWrkShopType('');
       setWrkRadius('12');
-      setWrkExtraPhonesText('');
+      setWrkExtraPhones(['', '', '', '']);
       setWrkInitialPassword('');
       setWrkProfileImage('');
       setWrkSkills('');
@@ -784,7 +784,16 @@ export function AdminDashboard({
               placeholder="প্রধান মোবাইল 01XXXXXXXXX *"
               className={`${inputClass} font-mono-tabular`}
             />
-            <textarea rows={2} value={wrkExtraPhonesText} onChange={(e) => setWrkExtraPhonesText(e.target.value)} placeholder="বিকল্প মোবাইল নম্বর (সর্বোচ্চ ৪টি; কমা বা নতুন লাইনে আলাদা করুন)" className={inputClass} />
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-[#C7DFD4]">অতিরিক্ত মোবাইল নম্বর (ঐচ্ছিক, মূল নম্বরসহ সর্বোচ্চ ৫টি)</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {wrkExtraPhones.map((value, index) => (
+                  <input key={index} type="tel" inputMode="tel" maxLength={17} value={value}
+                    onChange={(event) => setWrkExtraPhones((current) => current.map((item, i) => i === index ? event.target.value : item))}
+                    placeholder={`বিকল্প নম্বর ${index + 1} (ঐচ্ছিক)`} className={inputClass} />
+                ))}
+              </div>
+            </div>
             {wrkKind === 'shop' && <><input required minLength={2} value={wrkOwnerName} onChange={(e) => setWrkOwnerName(e.target.value)} placeholder="দোকানের মালিকের পূর্ণ নাম *" className={inputClass} /><input value={wrkShopType} onChange={(e) => setWrkShopType(e.target.value)} placeholder="দোকানের ধরন / ব্যবসার বিভাগ" className={inputClass} /></>}
             <ProfileImagePicker value={wrkProfileImage} onChange={setWrkProfileImage} label="কর্মী / দোকানের প্রোফাইল ছবি" />
             <input type="password" minLength={6} value={wrkInitialPassword} onChange={(e) => setWrkInitialPassword(e.target.value)} placeholder="নতুন অ্যাকাউন্টের প্রাথমিক পাসওয়ার্ড (বিদ্যমান অ্যাকাউন্ট হলে লাগবে না)" className={inputClass} />
