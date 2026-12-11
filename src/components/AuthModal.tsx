@@ -214,11 +214,14 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
     setLoading(true);
     try {
       validateBangladeshPhoneNumbers(phone, mobileNumbers);
+      if (!acceptedTerms) throw new Error('শর্তাবলী ও প্রাইভেসি নীতিমালায় সম্মতি দিন।');
       const res = await api.setupCreator({
         fullName,
         phone,
         mobileNumbers: mobileNumbers.map((value) => value.trim()).filter(Boolean),
         email: email.trim() || undefined,
+        profileImageUrl: profileImageUrl || undefined,
+        acceptedTerms,
         password,
         confirmPassword,
         setupCode: setupCode.trim() || undefined,
@@ -669,6 +672,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
 
             {creatorFormOpen ? (
               <form onSubmit={handleCreateCreator} className="space-y-3">
+                <ProfileImagePicker value={profileImageUrl} onChange={setProfileImageUrl} label="ক্রিয়েটর / অ্যাডমিনের প্রোফাইল ছবি (ঐচ্ছিক)" />
                 <div>
                   <label htmlFor="cr-name" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
                     ক্রিয়েটর / অ্যাডমিনের নাম *
@@ -767,6 +771,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
                     />
                   </div>
                 </div>
+                <label className="flex items-start gap-2 text-xs text-[#BBD6CB]"><input type="checkbox" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} className="mt-0.5 accent-emerald-400"/><span>আমি সেবা বন্ধু (চারু)-এর শর্তাবলী ও প্রাইভেসি নীতিমালা মেনে নিচ্ছি। *</span></label>
                 <button
                   type="submit"
                   disabled={loading}
