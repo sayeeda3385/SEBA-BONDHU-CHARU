@@ -1,6 +1,7 @@
 import { BadgeCheck, MapPin, Phone, Save, Store, UserRound, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ProfileImagePicker } from './ProfileImagePicker';
+import { RegistrationLocationSelector, type RegistrationAddressParts } from './RegistrationLocationSelector';
 import { api } from '../lib/api';
 import type { ProviderProfile, UserAccount, ServiceCategory } from '../lib/types';
 
@@ -33,6 +34,8 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
   const [providerPhones, setProviderPhones] = useState<string[]>([...(provider?.additionalPhones || []), '', '', '', ''].slice(0,4));
   const [providerImage, setProviderImage] = useState(provider?.profileImageUrl || '');
   const [providerAddress, setProviderAddress] = useState(provider?.addressBn || '');
+  const [providerDetailedAddress, setProviderDetailedAddress] = useState(user?.detailedAddress || provider?.detailedAddress || '');
+  const [providerAddressParts, setProviderAddressParts] = useState<RegistrationAddressParts>({ divisionId:user?.divisionId||provider?.divisionId||'', districtId:user?.districtId||provider?.districtId||'', upazilaId:user?.upazilaId||provider?.upazilaId||'', policeStationId:user?.policeStationId||provider?.policeStationId||'', policeStationName:user?.policeStationName||provider?.policeStationName||'', cityCorporationId:user?.cityCorporationId||provider?.cityCorporationId||'', unionOrAreaId:user?.unionOrAreaId||provider?.unionOrAreaId||'', municipalityId:user?.municipalityId||provider?.municipalityId||'', wardId:user?.wardId||provider?.wardId||'', wardName:user?.wardName||provider?.wardName||'', localAreaName:user?.localAreaName||provider?.localAreaName||'', villageName:user?.villageName||provider?.villageName||'', stationName:user?.stationName||provider?.stationName||'' });
   const [providerBio, setProviderBio] = useState(provider?.bioBn || '');
   const [providerSkills, setProviderSkills] = useState((provider?.skills || []).join(', '));
   const [providerCategories, setProviderCategories] = useState<string[]>(provider?.categoryIds || []);
@@ -64,6 +67,8 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
     setProviderPhones([...(provider?.additionalPhones || []), '', '', '', ''].slice(0,4));
     setProviderImage(provider?.profileImageUrl || '');
     setProviderAddress(provider?.addressBn || '');
+    setProviderDetailedAddress(user?.detailedAddress || provider?.detailedAddress || '');
+    setProviderAddressParts({ divisionId:user?.divisionId||provider?.divisionId||'', districtId:user?.districtId||provider?.districtId||'', upazilaId:user?.upazilaId||provider?.upazilaId||'', policeStationId:user?.policeStationId||provider?.policeStationId||'', policeStationName:user?.policeStationName||provider?.policeStationName||'', cityCorporationId:user?.cityCorporationId||provider?.cityCorporationId||'', unionOrAreaId:user?.unionOrAreaId||provider?.unionOrAreaId||'', municipalityId:user?.municipalityId||provider?.municipalityId||'', wardId:user?.wardId||provider?.wardId||'', wardName:user?.wardName||provider?.wardName||'', localAreaName:user?.localAreaName||provider?.localAreaName||'', villageName:user?.villageName||provider?.villageName||'', stationName:user?.stationName||provider?.stationName||'' });
     setProviderBio(provider?.bioBn || '');
     setProviderSkills((provider?.skills || []).join(', '));
     setProviderCategories(provider?.categoryIds || []);
@@ -133,7 +138,8 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
       const normalizedPhones = phoneNumbers.map(normalizePhone);
       if (normalizedPhones.some((value) => !/^01[3-9]\d{8}$/.test(value))) throw new Error('প্রতিটি মোবাইল নম্বর ১১ সংখ্যার বাংলাদেশি নম্বর হতে হবে।');
       if (new Set(normalizedPhones).size !== normalizedPhones.length) throw new Error('একই মোবাইল নম্বর একাধিকবার দেওয়া যাবে না।');
-      const addressChanged = providerAddress.trim() !== (provider.addressBn || '').trim();
+      const addressKeys = ['divisionId','districtId','upazilaId','policeStationId','policeStationName','cityCorporationId','unionOrAreaId','municipalityId','wardId','wardName','localAreaName','villageName','stationName'] as const;
+      const addressChanged = providerAddress.trim() !== (provider.addressBn || '').trim() || providerDetailedAddress.trim() !== (provider.detailedAddress || user?.detailedAddress || '').trim() || addressKeys.some(key => String(providerAddressParts[key] || '') !== String((user as any)?.[key] || (provider as any)?.[key] || ''));
       const lat = !addressChanged && providerLat.trim() ? Number(providerLat) : undefined;
       const lng = !addressChanged && providerLng.trim() ? Number(providerLng) : undefined;
       if ((lat === undefined) !== (lng === undefined) || (lat !== undefined && (!Number.isFinite(lat) || lat < 20.5 || lat > 26.8 || !Number.isFinite(lng) || (lng as number) < 88 || (lng as number) > 93 || (lat === 0 && lng === 0)))) throw new Error('সঠিক Latitude ও Longitude দিন; অনিশ্চিত হলে দুটি ঘরই খালি রাখুন।');
@@ -142,20 +148,8 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
         shopType: providerShopType.trim(), phone: providerPhone.trim(),
         additionalPhones: providerPhones.map((value) => value.trim()).filter(Boolean),
         profileImageUrl: providerImage, addressBn: providerAddress.trim(),
-        detailedAddress: user?.detailedAddress || provider?.detailedAddress || '',
-        divisionId: user?.divisionId || provider?.divisionId || '',
-        districtId: user?.districtId || provider?.districtId || '',
-        upazilaId: user?.upazilaId || provider?.upazilaId || null,
-        policeStationId: user?.policeStationId || provider?.policeStationId || null,
-        policeStationName: user?.policeStationName || provider?.policeStationName || '',
-        municipalityId: user?.municipalityId || provider?.municipalityId || null,
-        cityCorporationId: user?.cityCorporationId || provider?.cityCorporationId || null,
-        unionOrAreaId: user?.unionOrAreaId || provider?.unionOrAreaId || null,
-        wardId: user?.wardId || provider?.wardId || null,
-        wardName: user?.wardName || provider?.wardName || '',
-        localAreaName: user?.localAreaName || provider?.localAreaName || '',
-        villageName: user?.villageName || provider?.villageName || '',
-        stationName: user?.stationName || provider?.stationName || '',
+        detailedAddress: providerDetailedAddress.trim(),
+        ...providerAddressParts,
         bioBn: providerBio,
         skills: providerSkills.split(',').map((value) => value.trim()).filter(Boolean),
         categoryIds: providerCategories, serviceMode: providerMode,
@@ -279,8 +273,9 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
                   {provider.entityKind === 'shop' && <><label className="grid gap-1 text-xs text-[#BBD6CB]">দোকানের মালিকের নাম<input value={providerOwner} onChange={e=>setProviderOwner(e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label><label className="grid gap-1 text-xs text-[#BBD6CB]">প্রতিষ্ঠানের ধরন<input value={providerShopType} onChange={e=>setProviderShopType(e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label></>}
                   <label className="grid gap-1 text-xs text-[#BBD6CB]">প্রধান মোবাইল<input required type="tel" value={providerPhone} onChange={e=>setProviderPhone(e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label>
                   <div className="grid gap-2 sm:grid-cols-2"><p className="sm:col-span-2 text-xs text-[#BBD6CB]">অতিরিক্ত নম্বর (সর্বোচ্চ ৪টি)</p>{providerPhones.map((v,i)=><input key={i} type="tel" value={v} onChange={e=>setProviderPhones(old=>old.map((x,j)=>i===j?e.target.value:x))} placeholder={`বিকল্প নম্বর ${i+1}`} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />)}</div>
-                  <label className="grid gap-1 text-xs text-[#BBD6CB]">ঠিকানা<input value={providerAddress} onChange={e=>setProviderAddress(e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label>
-                  <div className="grid gap-2 sm:grid-cols-2"><label className="grid gap-1 text-xs text-[#BBD6CB]">Latitude<input type="number" step="any" value={providerLat} onChange={e=>setProviderLat(e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label><label className="grid gap-1 text-xs text-[#BBD6CB]">Longitude<input type="number" step="any" value={providerLng} onChange={e=>setProviderLng(e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label></div>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">পূর্ণ ঠিকানা<input value={providerAddress} onChange={e=>{setProviderAddress(e.target.value);setProviderLat('');setProviderLng('');}} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label>
+                  <RegistrationLocationSelector selected={null} onChange={()=>{}} initialParts={providerAddressParts} initialCoordinates={provider?.coordinateAccuracy === 'gps' && provider.lat != null && provider.lng != null ? {lat:provider.lat,lng:provider.lng} : null} onAddressChange={parts=>{setProviderAddressParts(parts);setProviderLat('');setProviderLng('');}} onCoordinatesChange={point=>{setProviderLat(point ? String(point.lat) : '');setProviderLng(point ? String(point.lng) : '');}} />
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">বিস্তারিত ঠিকানা<input value={providerDetailedAddress} onChange={e=>{setProviderDetailedAddress(e.target.value);setProviderLat('');setProviderLng('');}} placeholder="বাড়ি/হোল্ডিং, রাস্তা, দোকানের বিস্তারিত ঠিকানা" className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label>
                   <fieldset className="grid gap-2"><legend className="text-xs text-[#BBD6CB]">সেবার ক্যাটাগরি</legend><div className="grid grid-cols-2 gap-2">{categories.filter(x=>x.status==='active').map(cat=><label key={cat.id} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={providerCategories.includes(cat.id)} onChange={e=>setProviderCategories(old=>e.target.checked?[...old,cat.id]:old.filter(id=>id!==cat.id))} />{cat.nameBn}</label>)}</div></fieldset>
                   <label className="grid gap-1 text-xs text-[#BBD6CB]">সেবা প্রদানের স্থান<select value={providerMode} onChange={e=>setProviderMode(e.target.value as ProviderProfile['serviceMode'])} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white"><option value="home">হোম সার্ভিস</option><option value="shop">দোকানে সেবা</option><option value="both">উভয়ই</option></select></label>
                   <div className="grid grid-cols-2 gap-2">{[['অভিজ্ঞতা (বছর)',providerExperience,setProviderExperience],['শুরুর মজুরি (৳)',providerRate,setProviderRate],['যাতায়াত ফি (৳)',providerTravelFee,setProviderTravelFee],['সেবা দূরত্ব (কিমি)',providerRadius,setProviderRadius]].map(([label,value,setter])=><label key={String(label)} className="grid gap-1 text-xs text-[#BBD6CB]">{String(label)}<input type="number" min="0" value={String(value)} onChange={e=>(setter as (v:string)=>void)(e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label>)}</div>
