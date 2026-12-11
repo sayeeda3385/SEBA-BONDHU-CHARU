@@ -1168,9 +1168,9 @@ export function AdminDashboard({
             e.preventDefault();setError('');setNotice('');
             try {
               const phones=[newUserPhone,...newUserMobileNumbers].map(value=>value.trim()).filter(Boolean);
-              const normalized=phones.map(value=>value.replace(/[\\s()-]/g,'').replace(/^\\+?88/,''));
+              const normalized=phones.map(value=>value.replace(/[\s()-]/g,'').replace(/^\+?88/,''));
               if(newUserPassword!==newUserConfirmPassword) throw new Error('পাসওয়ার্ড ও নিশ্চিতকরণ পাসওয়ার্ড মিলছে না।');
-              if(normalized.length>5 || normalized.some(value=>!/^01[3-9]\\d{8}$/.test(value))) throw new Error('প্রধান ও বিকল্প প্রতিটি নম্বর ১১ সংখ্যার বাংলাদেশি মোবাইল হতে হবে।');
+              if(normalized.length>5 || normalized.some(value=>!/^01[3-9]\d{8}$/.test(value))) throw new Error('প্রধান ও বিকল্প প্রতিটি নম্বর ১১ সংখ্যার বাংলাদেশি মোবাইল হতে হবে।');
               if(new Set(normalized).size!==normalized.length) throw new Error('একই মোবাইল নম্বর একাধিকবার দেওয়া যাবে না।');
               if(!newUserLocation) throw new Error('পূর্ণ ঠিকানা ও লোকেশন নির্বাচন করুন।');
               if(!newUserAcceptedTerms) throw new Error('শর্তাবলী ও প্রাইভেসি নীতিমালায় সম্মতি দিন।');
