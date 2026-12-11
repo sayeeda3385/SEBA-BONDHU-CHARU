@@ -2438,10 +2438,11 @@ export function createApp() {
     if (req.authUser?.role !== 'super_admin') {
       return res.status(403).json({ error: 'নতুন অ্যাডমিন/ক্রিয়েটর তৈরি করতে Super Admin অনুমতি প্রয়োজন।' });
     }
-    const { fullName, phone, mobileNumbers, email, password, role, locationId, profileImageUrl, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, detailedAddress, mapLat, mapLng, mapLocationPrecision } = req.body || {};
+    const { fullName, phone, mobileNumbers, email, password, role, locationId, acceptedTerms, profileImageUrl, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, detailedAddress, mapLat, mapLng, mapLocationPrecision } = req.body || {};
     if (!fullName || String(fullName).trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন।' });
     }
+    if (acceptedTerms !== true) return res.status(400).json({ error: 'শর্তাবলী ও প্রাইভেসি নীতিমালায় সম্মতি আবশ্যক।' });
     const phoneRes = normalizeBdPhone(String(phone || ''));
     if (!phoneRes.valid || !phoneRes.normalized) {
       return res.status(400).json({ error: phoneRes.error });
