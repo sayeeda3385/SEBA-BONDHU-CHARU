@@ -2346,6 +2346,13 @@ export function createApp() {
     target.fullName = fullName.trim();
     target.phoneNormalized = normalizedPhone.normalized;
     target.mobileNumbers = normalizedAdditionalPhones;
+    // Keep the linked service listing's contact numbers aligned with the
+    // account record when Creator/Admin edits the account profile.
+    const linkedProviderProfile = db.providers.find((provider) => provider.userId === target.id);
+    if (linkedProviderProfile) {
+      linkedProviderProfile.phoneNormalized = normalizedPhone.normalized;
+      linkedProviderProfile.additionalPhones = [...normalizedAdditionalPhones];
+    }
     if (cleanEmail) target.email = cleanEmail;
     else delete target.email;
     if (profileImageUrl !== undefined) {
@@ -2375,7 +2382,7 @@ export function createApp() {
       action: 'USER_PROFILE_UPDATED',
       entity: 'user',
       entityId: target.id,
-      summary: `Updated profile details for ${target.id}; phoneChanged=${phoneChanged}`,
+      summary: `Updated profile details for ${target.id}; phoneChanged=${phoneChanged}; linkedProviderSynced=${Boolean(linkedProviderProfile)}`,
     });
     await flushPersistentStore();
     res.json({ user: sanitizeUser(target) });
