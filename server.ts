@@ -824,7 +824,7 @@ export function createApp() {
     if (!phoneRes.valid || !phoneRes.normalized || code.length !== 32 || typeof newPassword !== 'string' || newPassword.length < 10) {
       return res.status(400).json({ error: 'মোবাইল, বৈধ Recovery Code এবং কমপক্ষে ১০ অক্ষরের নতুন পাসওয়ার্ড দিন।' });
     }
-    const rate = checkLoginRateLimit(phoneRes.normalized);
+    const rate = await checkLoginRateLimit(phoneRes.normalized);
     if (!rate.allowed) return res.status(429).json({ error: 'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
     const db = getDb();
     const user = db.users.find((item) => item.phoneNormalized === phoneRes.normalized);
@@ -832,10 +832,10 @@ export function createApp() {
       ? db.recoveryCodes.find((item) => item.userId === user.id && item.codeHash === hashToken(item.salt + code) && !item.usedAt && !item.revokedAt)
       : undefined;
     if (!user || !record) {
-      recordLoginFailure(phoneRes.normalized);
+      await recordLoginFailure(phoneRes.normalized);
       return res.status(400).json({ error: 'Recovery Code বা তথ্য সঠিক নয়, অথবা কোডটি ইতোমধ্যে ব্যবহৃত হয়েছে।' });
     }
-    clearLoginFailures(phoneRes.normalized);
+    await clearLoginFailures(phoneRes.normalized);
     // Consume synchronously before changing credentials; one code can never be reused.
     record.usedAt = new Date().toISOString();
     user.passwordHash = hashPassword(newPassword);
@@ -856,7 +856,7 @@ export function createApp() {
         typeof newPassword !== 'string' || newPassword.length < 10) {
       return res.status(400).json({ error: 'মোবাইল, বৈধ Reset Grant এবং কমপক্ষে ১০ অক্ষরের নতুন পাসওয়ার্ড দিন।' });
     }
-    const rate = checkLoginRateLimit(phoneRes.normalized);
+    const rate = await checkLoginRateLimit(phoneRes.normalized);
     if (!rate.allowed) return res.status(429).json({ error: 'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
     const db = getDb();
     const user = db.users.find((item) => item.phoneNormalized === phoneRes.normalized);
@@ -870,10 +870,10 @@ export function createApp() {
         )
       : undefined;
     if (!user || !grant) {
-      recordLoginFailure(phoneRes.normalized);
+      await recordLoginFailure(phoneRes.normalized);
       return res.status(400).json({ error: 'Reset Grant বা তথ্য সঠিক নয়, অথবা Grant-এর মেয়াদ শেষ/ব্যবহৃত হয়েছে।' });
     }
-    clearLoginFailures(phoneRes.normalized);
+    await clearLoginFailures(phoneRes.normalized);
     grant.usedAt = now.toISOString();
     user.passwordHash = hashPassword(newPassword);
     user.mustChangePassword = false;
