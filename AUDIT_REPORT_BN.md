@@ -162,3 +162,21 @@
 - Isolated test/local mode-এ in-process fallback lock রাখা হয়েছে; Preview shared PostgreSQL lock ব্যবহার করে।
 - Commit `e45ddbc72a9176d5505a83f383b4eba0d2e8b619`; CI `49020891701`: TypeScript, Unit Tests ও Production Build PASS.
 - দুইটি পৃথক authenticated client দিয়ে live concurrent booking acceptance test এখনো বাকি। Shop branch ভিন্ন হলে slot isolation এবং home/shop collision regression-ও যাচাই করতে হবে। JSONB app-state write concurrency এখনও আলাদা unresolved limitation।
+
+
+## ২০২৬-১২-১৩ — Booking Slot Cross-Mode Concurrency Fix (Latest Preview)
+
+- Earlier implementation keyed reservations by provider/date/time/branch, which could allow a Home booking and a Shop booking (or branchless Shop vs branch-specific Shop) to bypass one another across instances. This flaw has been corrected.
+- PostgreSQL claim now takes a transaction-scoped advisory lock for provider/date/time and checks all active reservations under the required branch semantics before inserting/updating the hold.
+- Home/Shop always collide; Shop bookings on distinct explicit branch IDs are independent; if either Shop booking has no explicit branch ID, they collide.
+- Local fallback uses the same conflict predicate. Regression tests cover Home-vs-Shop and missing-vs-explicit branch collisions.
+- Commits: `0871bcd076035f5f29e807fad531081567c3eb55`, `6f07a04608962e0884c59859907e88d46e6721bd`, `64fceb4b910bd12c44fcecfc6b1b1e616ec66cef`.
+- CI run for latest test commit: **PASS**; Render Preview deployment `dep-dcer9egd9mgs73clrpog`: **LIVE**.
+- Neon schema now contains the five reservation resource columns; no reservation rows existed at verification time. This was additive schema setup; provider/customer/category records were not changed.
+- Remaining acceptance: authenticated two-client live concurrency test. Existing JSONB state-row write concurrency and normalized relational migration remain open.
+
+### Corrected Preview data snapshot
+
+- Latest read-only Neon snapshot: app_state revision **1852**; providers **414**; active categories **52** (6 archived; 58 total).
+- All 414 providers have at least one category linkage; one duplicate primary-phone group and one provider with missing coordinates remain unresolved pending verified identity/address. No 0,0 coordinates were found.
+- The previous 86 profiles were not restored. Production and PRINT CHARU were not modified.
