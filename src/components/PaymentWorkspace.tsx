@@ -38,6 +38,7 @@ export function PaymentWorkspace() {
   const [items, setItems] = useState<Payment[]>([]);
   const [subscription, setSubscription] = useState<Subscription>(null);
   const [active, setActive] = useState(false);
+  const [subscriptionEnabled, setSubscriptionEnabled] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -49,6 +50,7 @@ export function PaymentWorkspace() {
       setItems(payments.items as Payment[]);
       setSubscription(current.subscription);
       setActive(current.active);
+      setSubscriptionEnabled(current.subscriptionEnabled !== false);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'পেমেন্টের তথ্য লোড করা যায়নি।');
     }
@@ -103,6 +105,7 @@ export function PaymentWorkspace() {
       <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-3 text-xs leading-relaxed text-amber-100">
         পেমেন্ট করার আগে কর্তৃপক্ষের কাছ থেকে নিশ্চিত করা অফিসিয়াল মার্চেন্ট/পার্সোনাল নম্বর ব্যবহার করুন। এই ফর্মে পেমেন্টের তথ্য জমা হবে; টাকা স্বয়ংক্রিয়ভাবে কাটা বা যাচাই হবে না। Admin Transaction ID যাচাই করে অনুমোদন করবেন।
       </div>
+      {!subscriptionEnabled && <div role="status" className="rounded-xl border border-rose-500/40 bg-rose-950/30 p-3 text-sm text-rose-200">অ্যাডমিন সাময়িকভাবে নতুন সাবস্ক্রিপশন ও পেমেন্ট অনুরোধ বন্ধ রেখেছেন। আপনার আগে থেকে সক্রিয় সাবস্ক্রিপশন মেয়াদ শেষ হওয়া পর্যন্ত বহাল থাকবে।</div>}
       <form onSubmit={submit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="text-xs font-semibold text-[#C7DFD4]">পেমেন্ট মাধ্যম
           <select value={method} onChange={e => setMethod(e.target.value as typeof method)} className="mt-1 min-h-11 w-full rounded-xl border border-[#235643] bg-[#081D16] px-3 text-sm text-white">
@@ -121,7 +124,7 @@ export function PaymentWorkspace() {
         <label className="text-xs font-semibold text-[#C7DFD4] sm:col-span-2">পরিশোধিত পরিমাণ (টাকা)
           <input required type="number" min="1" max="1000000" step="1" value={amount} onChange={e => setAmount(e.target.value)} placeholder="যেমন: 500" className="mt-1 min-h-11 w-full rounded-xl border border-[#235643] bg-[#081D16] px-3 text-sm text-white"/>
         </label>
-        <button type="submit" disabled={busy} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white disabled:opacity-50 sm:col-span-2"><Send className="h-4 w-4"/>{busy ? 'জমা হচ্ছে…' : 'পেমেন্ট তথ্য জমা দিন'}</button>
+        <button type="submit" disabled={busy || !subscriptionEnabled} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white disabled:opacity-50 sm:col-span-2"><Send className="h-4 w-4"/>{busy ? 'জমা হচ্ছে…' : subscriptionEnabled ? 'পেমেন্ট তথ্য জমা দিন' : 'পেমেন্ট অনুরোধ বন্ধ'}</button>
       </form>
       {error && <p role="alert" className="rounded-lg border border-rose-500/40 bg-rose-950/40 p-3 text-sm text-rose-200">{error}</p>}
       {notice && <p role="status" className="rounded-lg border border-emerald-500/40 bg-emerald-950/40 p-3 text-sm text-emerald-200">{notice}</p>}
