@@ -21,6 +21,7 @@ import type {
 import { PhonebookContactButton } from './PhonebookContactButton';
 import { ProfileImagePicker } from './ProfileImagePicker';
 import { RegistrationLocationSelector, type RegistrationAddressParts } from './RegistrationLocationSelector';
+import { AdminPaymentReview } from './AdminPaymentReview';
 
 const AdminAnalyticsSection = lazy(() => import('./AdminAnalyticsSection').then((module) => ({ default: module.AdminAnalyticsSection })));
 const PrivateNotesWorkspace = lazy(() => import('./PrivateNotesWorkspace').then((module) => ({ default: module.PrivateNotesWorkspace })));
@@ -42,6 +43,7 @@ export type AdminSection =
   | 'audit'
   | 'publish'
   | 'password-recovery'
+  | 'payments'
   | 'private-notes';
 
 interface AdminDashboardProps {
@@ -478,6 +480,7 @@ export function AdminDashboard({
               ['locations', 'লোকেশন (থানা/ইউনিয়ন)'],
               ['users', 'ইউজার ও অ্যাডমিন'],
               ...(['admin', 'super_admin'].includes(currentUser.role) ? [['password-recovery', `পাসওয়ার্ড রিকভারি ইনবক্স (${resetReqs.filter((r) => ['pending', 'under_review', 'need_more_evidence'].includes(r.status)).length})`] as const] : []),
+              ...(['admin', 'super_admin'].includes(currentUser.role) ? [['payments', 'সাবস্ক্রিপশন পেমেন্ট'] as const] : []),
               ['complaints', 'অভিযোগ'],
               ['audit', 'অডিট লগ'],
               ['publish', 'ফ্রি পাবলিশ'],
@@ -1921,6 +1924,8 @@ export function AdminDashboard({
           </div>
         </div>
       )}
+
+      {section === 'payments' && ['admin', 'super_admin'].includes(currentUser.role) && <AdminPaymentReview />}
 
       {section === 'publish' && (
         <div className="space-y-5">
