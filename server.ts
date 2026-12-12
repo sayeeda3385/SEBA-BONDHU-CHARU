@@ -3778,9 +3778,28 @@ async function startServer() {
 
   if (process.env.NODE_ENV === 'production') {
     const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+    // Hashed Vite assets are immutable; HTML must never be cached across deploys.
+    // This prevents stale HTML from requesting chunks removed by a newer release.
+    app.use(express.static(distDir, {
+      setHeaders(res, filePath) {
+        if (path.basename(filePath) === 'index.html') {
+          res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+          res.setHeader('Pragma', 'no-cache');
+          res.setHeader('Expires', '0');
+        } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        }
+      },
+    }));
+    app.get('*', (req, res, next) => {
+      // A missing JS/CSS asset must be a real 404, never an HTML SPA fallback.
+      if (req.path.startsWith('/assets/')) return res.status(404).type('text/plain').send('Asset not found');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+      res.sendFile(path.join(distDir, 'index.html'), (error) => {
+        if (error) next(error);
+      });
     });
   } else {
     const { createServer: createViteServer } = await import('vite');
