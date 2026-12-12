@@ -3402,7 +3402,7 @@ export function createApp() {
         const priceBdt = Number(raw?.priceBdt), durationDays = Number(raw?.durationDays);
         if (!/^[A-Z0-9_-]{2,32}$/.test(code) || seenCodes.has(code) || !nameBn || !nameEn || !Number.isSafeInteger(priceBdt) || priceBdt < 0 || priceBdt > 10000000 || !Number.isInteger(durationDays) || durationDays < 1 || durationDays > 3660 || !Array.isArray(raw?.features) || raw.features.length > 20) return res.status(400).json({ error: 'প্যাকেজের কোড, নাম, মূল্য, মেয়াদ অথবা সুবিধার তথ্য সঠিক নয়।' });
         seenCodes.add(code);
-        normalizedPlans.push({ code, nameBn: nameBn.slice(0,80), nameEn: nameEn.slice(0,80), descriptionBn: String(raw.descriptionBn || '').slice(0,300), priceBdt, durationDays, features: raw.features.filter((v: unknown): v is string => typeof v === 'string' && v.trim()).map((v: string) => v.trim().slice(0,160)), active: raw.active !== false, popular: Boolean(raw.popular), priceIsEstimate: raw.priceIsEstimate !== false });
+        normalizedPlans.push({ code, nameBn: nameBn.slice(0,80), nameEn: nameEn.slice(0,80), descriptionBn: String(raw.descriptionBn || '').slice(0,300), priceBdt, durationDays, features: raw.features.filter((v: unknown): v is string => typeof v === 'string' && v.trim().length > 0).map((v: string) => v.trim().slice(0,160)), active: raw.active !== false, popular: Boolean(raw.popular), priceIsEstimate: raw.priceIsEstimate !== false });
       }
       if (normalizedPlans.filter((p) => p.active && p.popular).length > 1) return res.status(400).json({ error: 'একটির বেশি প্যাকেজকে জনপ্রিয় হিসেবে নির্বাচন করা যাবে না।' });
       db.systemConfig.subscriptionPlans = normalizedPlans;
