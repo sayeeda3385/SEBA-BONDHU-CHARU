@@ -2014,3 +2014,16 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 - The isolated local/test fallback retains an in-process lock; Preview uses the PostgreSQL shared reservation table.
 - CI run **49020891701**: TypeScript, unit tests and production build **PASS**. Booking reservation implementation is in commit `e45ddbc72a9176d5505a83f383b4eba0d2e8b619`; deployment status must be checked separately before claiming this latest commit is live.
 - **Acceptance work still required:** authenticated browser-level concurrent booking test using two independent clients, and regression test for different shop branches and home/shop collision semantics. Existing JSONB app-state persistence remains a separate concurrency limitation and is not yet replaced by normalized transactional booking records.
+
+
+### ৩০.৯ — ২০২৬-১২-১৩ Booking Reservation Conflict Correction (Supersedes Earlier ৩০.৮ Acceptance Note)
+
+- Reservation claims now carry provider, date, time, service mode and optional branch ID into PostgreSQL. A transaction-scoped PostgreSQL advisory lock serializes claims for the same provider/date/time before checking active reservations.
+- Collision policy matches the domain rule: Home vs Shop conflicts; Shop without an explicit branch conflicts with every Shop branch; two Shop bookings on different explicit branch IDs may coexist; same explicit branch conflicts.
+- The same policy is applied to the no-database local/test fallback. Confirmation and release use the same canonical reservation key.
+- Regression assertions were added for Home/Shop collision and missing-branch/explicit-branch collisions, in addition to distinct explicit shop branches.
+- Implementation commits: `0871bcd076035f5f29e807fad531081567c3eb55` (atomic store claim), `6f07a04608962e0884c59859907e88d46e6721bd` (server passes service mode), `64fceb4b910bd12c44fcecfc6b1b1e616ec66cef` (regression tests).
+- GitHub Actions run for `64fceb4b...`: **PASS** (TypeScript, Unit Tests, Production Build).
+- Render Preview deploy `dep-dcer9egd9mgs73clrpog`: **LIVE**, commit `64fceb4b...`.
+- Neon catalog verification confirmed the five resource columns (`provider_id`, `scheduled_date`, `scheduled_time`, `service_mode`, `branch_id`) exist. No reservation rows were present during verification.
+- **Still not proven:** two real authenticated browser clients racing concurrently against Preview. This requires authorized test accounts and runtime test execution. JSONB app-state writes remain a separate concurrency limitation; this change does not claim normalized booking records.
