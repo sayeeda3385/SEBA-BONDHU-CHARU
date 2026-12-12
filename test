@@ -1,0 +1,12 @@
+# ১. গিট কনফিগারেশন বা বর্তমান রিমোট ইউআরএল চেক করুন
+git remote -v
+
+# ২. একটি ছোট টেস্ট ফাইল তৈরি করুন বা পরিবর্তন করুন
+echo "Test write permission" >> test-write.txt
+
+# ৩. ফাইলে পরিবর্তন অ্যাড এবং কমিট করুন
+git add test-write.txt
+git commit -m "Test: checking write permission via token"
+
+# ৪. গিটহাবে পুশ করুন
+git push origin main
