@@ -93,3 +93,14 @@
 - `src/components/AdminDashboard.tsx`-এ Admin/Super Admin-এর জন্য “সাবস্ক্রিপশন পেমেন্ট” section যুক্ত।
 - নতুন CI run `48962674633`: TypeScript check PASS, Unit tests PASS, Production build PASS।
 - Customer payment submission UI, payment E2E, Render Preview runtime verification এবং live merchant API এখনও বাকি। UI যুক্ত হওয়া মানেই বাস্তব merchant payment verify হয়েছে—এমন নয়।
+
+
+## ২০২৬-১২-১২ — Customer Payment Workspace ও Automated Validation
+
+- `src/components/PaymentWorkspace.tsx` যুক্ত: গ্রাহক/সাধারণ লগইনকৃত ব্যবহারকারী বিকাশ/নগদ/রকেট পদ্ধতি, প্রেরক নম্বর, Transaction ID, পরিমাণ ও প্যাকেজ কোড দিয়ে manual payment request জমা দিতে পারবেন।
+- একই স্ক্রিনে নিজের payment history, Admin review status/note এবং subscription expiry দেখা যাবে।
+- `src/components/UserPanel.tsx`-এ Payment tab যুক্ত; বিদ্যমান Admin Payment Review UI অপরিবর্তিত।
+- `src/lib/payment.test.ts`-এ validation, duplicate Transaction ID, review state এবং subscription expiry-এর unit tests যুক্ত।
+- GitHub Actions run `49007399042` (commit `8e237e2c1de1ceb9e7dee8aeff8840506d23c397`): TypeScript PASS, Unit Tests PASS, Production Build PASS।
+- **সীমাবদ্ধতা:** এই UI manual payment request সংগ্রহ করে; live bKash/Nagad/Rocket merchant API, স্বয়ংক্রিয় টাকা গ্রহণ/যাচাই বা merchant number configure করে না। গ্রাহককে কর্তৃপক্ষের নিশ্চিত অফিসিয়াল নম্বর ব্যবহার করতে হবে। Authenticated end-to-end payment → Admin approval → subscription access test এখনও আলাদা করে চালাতে হবে।
+- Render Preview auto-deploy status এই audit update-এর সময় আলাদাভাবে যাচাইাধীন; CI PASS-কে live runtime verification হিসেবে গণ্য করা হয়নি।
