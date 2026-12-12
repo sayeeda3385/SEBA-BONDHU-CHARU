@@ -1126,8 +1126,8 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 
 ## ২৮. বাস্তবায়ন ও Preview যাচাইয়ের সর্বশেষ অবস্থা
 
-**সর্বশেষ যাচাই: ২০২৬-১১-২৯ (UTC)**  
-**এই অংশটি বাস্তব অবস্থা; উপরের Requirements তালিকাকে সম্পন্ন হওয়ার প্রমাণ হিসেবে গণ্য করা যাবে না।**
+**ঐতিহাসিক যাচাই: ২০২৬-১১-২৯ (UTC)**  
+**এই অংশটি ২৯ নভেম্বরের অবস্থা; বর্তমান অবস্থা হিসেবে ব্যবহার করবেন না। ২০২৬-১২-১২-এর যাচাইকৃত অবস্থা Section ২৯-এ দেওয়া হয়েছে।**
 
 | বিষয় | যাচাইকৃত অবস্থা |
 |---|---|
@@ -1878,3 +1878,46 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 - **Render Preview Application:** https://seba-bondhu-charu-preview-ncah.onrender.com
 
 **Render Service Configuration (যাচাইকৃত):** Service ID `srv-dccqns0n74is738g0lsg`; Repository `sayeeda3385/SEBA-BONDHU-CHARU`; Branch `preview/verified-foundation`; Auto Deploy: enabled. এই লিংক ও কনফিগারেশন Preview-এর জন্য; Production-এর জন্য নয়।
+
+---
+
+## ২৯. Current Preview Verification — ২০২৬-১২-১২
+
+এই অংশটি ২০২৬-১২-১২ তারিখে GitHub, Render runtime log এবং Neon Preview database থেকে যাচাই করা হয়েছে। এটি Preview-only; Production পরিবর্তন করা হয়নি।
+
+### Repository ও Deployment
+- GitHub: https://github.com/sayeeda3385/SEBA-BONDHU-CHARU
+- Branch: `preview/verified-foundation`
+- Render Dashboard: https://dashboard.render.com/web/srv-dccqns0n74is738g0lsg
+- Render App: https://seba-bondhu-charu-preview-ncah.onrender.com
+- সর্বশেষ Documentation commit: `4a843d69d548f05f8110dda5de97203c16312bf4`
+- Render deploy: `dep-dcea497lk1mc73bmp95g` — **LIVE**
+- Runtime log-এ Preview protected-data gate pass, Neon state load এবং server startup নিশ্চিত হয়েছে। Neon state revision: `1808`.
+
+### Neon Preview Database-এর বর্তমান রেকর্ড কাউন্ট
+| তথ্য | যাচাইকৃত সংখ্যা |
+|---|---:|
+| Provider profiles | 414 |
+| Service categories | 58 |
+| Users | 19 |
+| Provider candidates (review inbox) | 255 |
+| Audit log entries | 550 |
+
+**গুরুত্বপূর্ণ অমিল:** প্রত্যাশিত Category সংখ্যা 52; বর্তমানে Database-এ 58টি আছে। কোনো Category অনুমতি ছাড়া Delete/Merge করা হয়নি। ছয়টি অতিরিক্ত/সম্ভাব্য duplicate Category-র Provider/Service/Booking linkage যাচাই করে নিরাপদে reconcile করতে হবে। 414 Provider profile বর্তমান Database-এ আছে; পুরোনো 86 profile পুনরুদ্ধার করা হয়নি।
+
+### Code ও Data Persistence Audit
+- `src/server/store.ts`-এ Neon PostgreSQL `public.app_state` JSONB state load/write এবং revision increment implementation আছে; Render log-এ Neon revision 1808 load নিশ্চিত।
+- একই Store-এ local JSON file fallback-ও আছে; Preview-তে Neon connection ব্যর্থ হলে startup fail-closed হওয়ার শর্ত যাচাই করতে হবে।
+- বর্তমান persistence হলো একক JSONB state row; Master Requirements-এর normalized relational entities, transactional multi-entity workflow, independent encrypted backup copy এবং restore drill সম্পন্ন হয়েছে—এমন প্রমাণ এখনো নেই।
+- Runtime startup log সফল হলেও পূর্ণ Login/CRUD/Booking/Quotation/Upload/Role isolation/Restart E2E acceptance এখনো সম্পন্ন বলে দাবি করা যাচ্ছে না।
+- Source code-এ login rate limiting process-memory Map-এ আছে; multi-instance/shared persistent rate limiting প্রয়োজন।
+- Quotation PDF-এর private server-side generation/storage ও পূর্ণ in-app inbox workflow আলাদাভাবে যাচাই/সম্পন্ন করতে হবে।
+
+### পরবর্তী বাধ্যতামূলক কাজ
+1. 58 Category-র মধ্যে 52টি canonical category mapping নিশ্চিত করা; সংশ্লিষ্ট profile/service references অক্ষত রেখে duplicate merge/archive পরিকল্পনা তৈরি।
+2. 414 Provider profile-র integrity, unique IDs/phones, category references ও location completeness audit।
+3. JSONB state থেকে প্রয়োজনীয় normalized PostgreSQL tables/transactions-এ ধাপে ধাপে migration; backup/rollback ও concurrency tests।
+4. Authentication, RBAC, GPS/manual location, nearby search, Booking, Quotation, PDF, notifications, profile media ও Admin CRUD-এর automated এবং live Preview tests।
+5. Independent encrypted backup copy ও isolated restore drill সম্পন্ন করে প্রমাণ নথিভুক্ত।
+
+**Completion Rule:** শুধু deployment LIVE হওয়া মানেই Master Requirements সম্পূর্ণ নয়। উপরের Pending কাজগুলো বাস্তব code, database, tests এবং Preview evidence দিয়ে বন্ধ না হওয়া পর্যন্ত Project Status হবে “Verification in Progress”.
