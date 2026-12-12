@@ -422,10 +422,15 @@ export interface PasswordResetGrant {
   revokedAt?: string;
 }
 
+export interface SubscriptionPlan {
+  code: string; nameBn: string; nameEn: string; descriptionBn: string; priceBdt: number; durationDays: number; features: string[]; active: boolean; popular: boolean; priceIsEstimate: boolean;
+}
+
 export interface SystemConfig {
   aiEnabled: boolean;
   /** Controls new subscription payment requests; existing paid access remains valid until expiry. */
   subscriptionEnabled?: boolean;
+  subscriptionPlans?: SubscriptionPlan[];
   aiDailyBudgetTokens: number;
   aiTokensUsedToday: number;
   contactSharingPolicy: 'after_acceptance' | 'always_masked' | 'public_provider';
