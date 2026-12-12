@@ -562,6 +562,26 @@ export function AdminDashboard({
                   {sysConfig.aiEnabled ? 'AI সক্রিয় (বন্ধ করতে ক্লিক)' : 'AI বন্ধ (চালু করতে ক্লিক)'}
                 </button>
               </div>
+              <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#1E4A3A] pt-4 text-sm">
+                <div>
+                  <div className="font-semibold text-[#E6F2EC]">সাবস্ক্রিপশন ও নতুন পেমেন্ট অনুরোধ</div>
+                  <div className="text-xs text-[#9CC0B1]">বন্ধ করলে নতুন পেমেন্ট জমা বন্ধ হবে; আগে থেকে সক্রিয় মেয়াদ বহাল থাকবে।</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await api.adminUpdateSettings({ subscriptionEnabled: sysConfig.subscriptionEnabled === false });
+                    setSysConfig(res.systemConfig);
+                  }}
+                  className={`min-h-12 px-5 py-3 text-sm font-bold rounded-xl shadow-md ${
+                    sysConfig.subscriptionEnabled !== false
+                      ? 'bg-[#7DE0C1] text-[#05241B]'
+                      : 'bg-[#081D16] border border-[#235643] text-[#9CC0B1]'
+                  }`}
+                >
+                  {sysConfig.subscriptionEnabled !== false ? 'সাবস্ক্রিপশন সচল (বন্ধ করতে ক্লিক)' : 'সাবস্ক্রিপশন বন্ধ (চালু করতে ক্লিক)'}
+                </button>
+              </div>
             </div>
           )}
         </div>
