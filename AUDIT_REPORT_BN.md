@@ -1,30 +1,47 @@
-# SEBA BONDHU CHARU — Preview Branch Audit (প্রাথমিক)
+# SEBA BONDHU CHARU — Preview Branch Audit (২০২৬-১২-১২)
 
-**পরীক্ষার ব্রাঞ্চ:** `phase-0-1-preview-foundation`  
-**পরীক্ষার তারিখ:** 2026-11-29  
-**পরীক্ষার ধরন:** GitHub source-code read-only inspection  
+**Repository:** `sayeeda3385/SEBA-BONDHU-CHARU`  
+**Branch:** `preview/verified-foundation`  
+**Render Service:** `srv-dccqns0n74is738g0lsg`  
+**Preview URL:** https://seba-bondhu-charu-preview-ncah.onrender.com  
 **Production:** কোনো পরিবর্তন করা হয়নি।
 
 ## যাচাইকৃত বিষয়
 
-1. `package.json`-এ React/Vite/TypeScript অ্যাপ, Express সার্ভার, build, lint ও test scripts আছে।
-2. `server.ts`-এ `/api/auth/register` এবং `/api/auth/login` routes আছে। কোডে স্পষ্টভাবে `AUTH ROUTES (STRICTLY NO OTP)` লেখা।
-3. Registration-এ বাংলাদেশি মোবাইল নম্বর normalize করা হয় এবং একই normalized নম্বরে duplicate account হলে HTTP 409 দেওয়া হয়।
-4. Registration password কমপক্ষে ৬ অক্ষর, confirmation match, এবং `hashPassword` দিয়ে scrypt hash করে।
-5. নতুন user record-এ `phoneVerificationStatus: 'unverified'` সেট করা হয়।
-6. Login-এ password verify এবং per-phone failed-attempt rate limiting আছে।
-7. `src/server/store.ts`-এ persistence JSON file-এ হয়; PostgreSQL client/connection এই ফাইলে নেই।
-8. `render.yaml`-এ একটি free Node web service আছে; PostgreSQL database বা persistent disk resource সংজ্ঞায়িত নেই।
-9. `firestore.rules`-এর `isSignedIn()` helper `request.auth.token.email_verified == true` চায়। তবে অ্যাপের প্রধান server authentication bearer token ও JSON store ব্যবহার করে; Firestore rules বাস্তবে সক্রিয়ভাবে ব্যবহৃত হচ্ছে কি না তা এখনো যাচাই হয়নি।
+1. Render Service নতুন canonical GitHub Repository এবং `preview/verified-foundation` branch-এর সঙ্গে সংযুক্ত; Auto Deploy চালু।
+2. ২০২৬-১২-১২-এর README documentation commit `4a843d69d548f05f8110dda5de97203c16312bf4` Render-এ সফলভাবে LIVE হয়েছে (deploy `dep-dcea497lk1mc73bmp95g`)।
+3. Render runtime log-এ Preview protected-data gate pass, `Neon PostgreSQL state loaded (revision 1808)` এবং server startup দেখা গেছে।
+4. Neon Preview database `floral-tooth-74362485 / seba_bondhu_preview`-এর read-only query-তে 414 provider profiles, 58 categories, 19 users, 255 provider candidates এবং 550 audit logs পাওয়া গেছে।
+5. `src/server/store.ts` Neon serverless client দিয়ে `public.app_state` JSONB row load/write করে; revision increment এবং pre-Neon JSON import backup path আছে।
+6. `server.ts`-এ no-OTP auth, duplicate phone checks, password hashing, CSRF origin checks, booking slot locking এবং PostgreSQL persistence response wrapper-এর code রয়েছে।
+7. GPS coordinate না থাকলে administrative centroid fallback না দেওয়ার validation/comment path রয়েছে।
 
-## ঝুঁকি ও পরবর্তী যাচাই
+## গুরুত্বপূর্ণ ঘাটতি / ঝুঁকি
 
-- **উচ্চ — স্থায়ী ডেটা সংরক্ষণ:** JSON store Render-এর ephemeral filesystem-এ থাকলে redeploy/restart-এ ডেটা হারাতে পারে। Render-এ বাস্তব runtime configuration ও storage mount পরীক্ষা করতে হবে।
-- **উচ্চ — PostgreSQL অনুপস্থিত:** প্রয়োজনীয় relational database migration/connection layer এখনো এই প্রাথমিক পরিদর্শনে পাওয়া যায়নি। PostgreSQL-এ স্থানান্তরের আগে schema, transaction, migration ও backup পরিকল্পনা দরকার।
-- **মাঝারি — Firestore rules mismatch:** Firestore rules-এ email verification বাধ্যতামূলক; Firestore ব্যবহার নিশ্চিত না করে rules পরিবর্তন করা উচিত নয়।
-- **মাঝারি — Rate limit durability:** login-attempt Map process memory-তে থাকে; server restart হলে counter reset হয় এবং একাধিক instance-এ shared protection থাকে না।
-- **পরবর্তী পরীক্ষা:** `bun install`/dependency install, build, lint, unit tests এবং auth/API integration tests চালিয়ে ফলাফল নথিভুক্ত করতে হবে। এই audit-এ runtime tests চালানো হয়নি।
+- **Category mismatch:** লক্ষ্য 52; বর্তমান DB 58। অতিরিক্ত ছয়টি category-র reference mapping যাচাই বাকি। অনুমতি ছাড়া কোনো category delete/merge করা হয়নি।
+- **Persistence architecture:** Neon ব্যবহৃত হলেও state একটি JSONB row-এ রাখা; Master Requirements-এর normalized relational schema ও multi-entity transactional workflow-এর সমতুল্য নয়।
+- **Concurrency:** single-row whole-state writes এবং in-process booking lock; একাধিক instance-এ robust cross-instance concurrency/locking প্রমাণিত নয়।
+- **Fallback:** local JSON file fallback রয়েছে; Render-এ DATABASE_URL অনুপস্থিত/ব্যর্থ হলে নিরাপদ startup behavior আলাদাভাবে পরীক্ষা করতে হবে।
+- **Security:** login rate-limit state process memory-তে; shared/persistent rate limit দরকার।
+- **Quotation:** server-side private PDF, revision-safe object storage, in-app inbox delivery ও authorization acceptance test বাকি/অযাচাইকৃত।
+- **Backup:** Neon-এর pre-import backup row independent encrypted backup copy নয়; restore drill-এর প্রমাণ নেই।
+- **Testing:** Deploy startup সফল; কিন্তু complete unit/API/integration/E2E suite চালানো ও ফলাফল নথিভুক্ত করা হয়নি।
+
+## Data Integrity Notes
+
+- 414 provider profiles database-এ বর্তমান count; user instruction অনুযায়ী পুরোনো 86 profile restore করা হয়নি।
+- Runtime protected-data gate-এর “27 categories / 28 baseline provider IDs” হলো protected baseline subset; এটি মোট database count নয়। Database-এর মোট count আলাদা query-তে 58 categories / 414 providers পাওয়া গেছে।
+- 52-category target পূরণের আগে category references ও profile links যাচাই করা আবশ্যক; blind deletion নিষিদ্ধ।
 
 ## নিরাপত্তা সীমা
 
-এই রিপোর্ট তৈরির সময় কেবল Preview branch-এ নতুন audit document যোগ করা হচ্ছে। কোনো application source file, Production branch, Render service বা database পরিবর্তন করা হয়নি।
+এই audit-এ কেবল Preview repository documentation ও read-only database inspection করা হয়েছে। কোনো provider/customer record, category, Production branch, Production service বা Production database পরিবর্তন করা হয়নি।
+
+## Next Actions
+
+1. 58→52 category reconciliation with reference checks.
+2. 414 provider integrity and location/category linkage audit.
+3. Normalized PostgreSQL schema + transactional migrations.
+4. Shared rate limiting and distributed booking slot protection.
+5. Private quotation PDF, media storage, notification and RBAC E2E tests.
+6. Independent encrypted backup + restore drill.
