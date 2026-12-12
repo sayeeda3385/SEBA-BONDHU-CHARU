@@ -493,12 +493,18 @@ export async function clearLoginFailures(phoneKey: string): Promise<void> {
   loginAttempts.delete(phoneKey);
 }
 
+const localBookingSlotReservations = new Map<string, string>();
+
 export async function claimBookingSlot(slot: {
   providerId: string; scheduledDate: string; scheduledTime: string; selectedBranchId?: string;
 }, holdId: string): Promise<boolean> {
-  if (!databaseUrl) return true;
   const branchKey = slot.selectedBranchId || '';
   const key = hashToken([slot.providerId, slot.scheduledDate, slot.scheduledTime, branchKey].join('|'));
+  if (!databaseUrl) {
+    if (localBookingSlotReservations.has(key)) return false;
+    localBookingSlotReservations.set(key, holdId);
+    return true;
+  }
   const rows = await getNeonSql()`INSERT INTO public.booking_slot_reservations (slot_key, booking_id, expires_at, updated_at)
     VALUES (${key}, ${holdId}, NOW() + INTERVAL '5 minutes', NOW())
     ON CONFLICT (slot_key) DO UPDATE SET booking_id = EXCLUDED.booking_id,
@@ -512,8 +518,12 @@ export async function claimBookingSlot(slot: {
 export async function confirmBookingSlot(slot: {
   providerId: string; scheduledDate: string; scheduledTime: string; selectedBranchId?: string;
 }, holdId: string, bookingId: string): Promise<void> {
-  if (!databaseUrl) return;
   const key = hashToken([slot.providerId, slot.scheduledDate, slot.scheduledTime, slot.selectedBranchId || ''].join('|'));
+  if (!databaseUrl) {
+    if (localBookingSlotReservations.get(key) !== holdId) throw new Error('Booking slot reservation was lost before confirmation.');
+    localBookingSlotReservations.set(key, bookingId);
+    return;
+  }
   const rows = await getNeonSql()`UPDATE public.booking_slot_reservations SET booking_id = ${bookingId}, expires_at = NULL, updated_at = NOW()
     WHERE slot_key = ${key} AND booking_id = ${holdId} RETURNING slot_key` as unknown as Array<{ slot_key: string }>;
   if (!rows.length) throw new Error('Booking slot reservation was lost before confirmation.');
@@ -522,8 +532,12 @@ export async function confirmBookingSlot(slot: {
 export async function releaseBookingSlot(slot: {
   providerId: string; scheduledDate: string; scheduledTime: string; selectedBranchId?: string;
 }, bookingId?: string): Promise<void> {
-  if (!databaseUrl) return;
   const key = hashToken([slot.providerId, slot.scheduledDate, slot.scheduledTime, slot.selectedBranchId || ''].join('|'));
+  if (!databaseUrl) {
+    const current = localBookingSlotReservations.get(key);
+    if (bookingId ? current === bookingId : Boolean(current?.startsWith('hold-'))) localBookingSlotReservations.delete(key);
+    return;
+  }
   if (bookingId) {
     await getNeonSql()`DELETE FROM public.booking_slot_reservations WHERE slot_key = ${key} AND booking_id = ${bookingId}`;
   } else {
