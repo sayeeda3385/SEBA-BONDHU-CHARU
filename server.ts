@@ -36,6 +36,8 @@ import type {
   UserRole,
 } from './src/lib/types';
 import { runGroundedAiAssistant } from './src/server/gemini';
+import { createManualPaymentRequest, reviewManualPayment, calculateSubscriptionExpiry, type ManualPaymentRequest } from './src/services/payment';
+import { createEncryptedBackup } from './src/backup-system';
 import { isProtectedProviderId } from './src/server/protectedRecords';
 import {
   appendAuditLog,
@@ -3672,6 +3674,97 @@ export function createApp() {
     } catch (error) {
       console.error('Private note delete failed:', error instanceof Error ? error.message : 'unknown');
       res.status(503).json({ error: 'ব্যক্তিগত নোট নিরাপদভাবে মুছে ফেলা যায়নি।' });
+    }
+  });
+
+
+  // ---------------------------------------------------------------------------
+  // MANUAL SUBSCRIPTION PAYMENT — no automatic gateway / no OTP
+  // ---------------------------------------------------------------------------
+  app.post('/api/payments/manual', requireAuth, async (req: AuthedRequest, res) => {
+    try {
+      const db = getDb();
+      if (!Array.isArray(db.paymentRequests)) db.paymentRequests = [];
+      const request = createManualPaymentRequest({
+        userId: req.authUser!.userId,
+        method: req.body?.method,
+        senderNumber: String(req.body?.senderNumber || ''),
+        transactionId: String(req.body?.transactionId || ''),
+        amount: Number(req.body?.amount),
+        planCode: String(req.body?.planCode || ''),
+      }, db.paymentRequests);
+      db.paymentRequests.push(request);
+      persistDb();
+      appendAuditLog({ actorId: req.authUser!.userId, actorName: req.authUser!.fullName, actorRole: req.authUser!.role, action: 'MANUAL_PAYMENT_SUBMITTED', entity: 'payment', entityId: request.id, summary: 'Submitted manual subscription payment for review.' });
+      await flushPersistentStore();
+      return res.status(201).json({ item: request });
+    } catch (error) {
+      return res.status(400).json({ error: error instanceof Error ? error.message : 'Payment request could not be submitted.' });
+    }
+  });
+
+  app.get('/api/payments/manual', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const items = (Array.isArray(db.paymentRequests) ? db.paymentRequests : [])
+      .filter((item) => isAdminRole(req.authUser!.role) || item.userId === req.authUser!.userId)
+      .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
+    res.json({ items });
+  });
+
+  app.post('/api/payments/manual/:id/review', requireAdmin, async (req: AuthedRequest, res) => {
+    try {
+      const db = getDb();
+      if (!Array.isArray(db.paymentRequests)) db.paymentRequests = [];
+      const index = db.paymentRequests.findIndex((item) => item.id === req.params.id);
+      if (index < 0) return res.status(404).json({ error: 'Payment request not found.' });
+      const decision = req.body?.decision;
+      if (decision !== 'approved' && decision !== 'rejected') return res.status(400).json({ error: 'Decision must be approved or rejected.' });
+      const updated = reviewManualPayment(db.paymentRequests[index], decision, req.authUser!.userId, String(req.body?.reviewNote || ''));
+      if (decision === 'approved') {
+        const durationDays = Number(req.body?.durationDays);
+        if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 3660) return res.status(400).json({ error: 'Approved payment requires a valid durationDays (1–3660).' });
+        if (!db.subscriptions) db.subscriptions = {};
+        const current = db.subscriptions[updated.userId];
+        db.subscriptions[updated.userId] = {
+          planCode: updated.planCode,
+          expiresAt: calculateSubscriptionExpiry(current?.expiresAt, durationDays),
+          updatedAt: new Date().toISOString(),
+          paymentRequestId: updated.id,
+        };
+      }
+      db.paymentRequests[index] = updated;
+      persistDb();
+      appendAuditLog({ actorId: req.authUser!.userId, actorName: req.authUser!.fullName, actorRole: req.authUser!.role, action: decision === 'approved' ? 'MANUAL_PAYMENT_APPROVED' : 'MANUAL_PAYMENT_REJECTED', entity: 'payment', entityId: updated.id, summary: 'Manual payment reviewed by an Admin.' });
+      await flushPersistentStore();
+      return res.json({ item: updated, subscription: decision === 'approved' ? db.subscriptions?.[updated.userId] : null });
+    } catch (error) {
+      return res.status(400).json({ error: error instanceof Error ? error.message : 'Payment review failed.' });
+    }
+  });
+
+  app.get('/api/subscription/me', requireAuth, (req: AuthedRequest, res) => {
+    const subscription = getDb().subscriptions?.[req.authUser!.userId] || null;
+    res.json({ subscription, active: Boolean(subscription && new Date(subscription.expiresAt).getTime() > Date.now()) });
+  });
+
+  // ---------------------------------------------------------------------------
+  // CREATOR-ONLY encrypted backup; both persistent local and independent offsite
+  // destinations must succeed before reporting success.
+  // ---------------------------------------------------------------------------
+  app.post('/api/admin/backups/create', async (req: AuthedRequest, res) => {
+    if (!requireCreatorOwner(req, res)) return;
+    try {
+      await flushPersistentStore();
+      const db = getDb();
+      const recordCount = db.users.length + db.providers.length + db.categories.length + db.services.length +
+        db.bookings.length + db.reviews.length + db.messages.length + db.complaints.length;
+      const metadata = await createEncryptedBackup(db, recordCount);
+      appendAuditLog({ actorId: req.authUser!.userId, actorName: req.authUser!.fullName, actorRole: req.authUser!.role, action: 'ENCRYPTED_BACKUP_CREATED', entity: 'backup', entityId: metadata.backupId, summary: 'Encrypted Preview backup uploaded to independent offsite storage.' });
+      await flushPersistentStore();
+      return res.status(201).json({ ok: true, metadata });
+    } catch (error) {
+      console.error('Encrypted backup failed:', error instanceof Error ? error.message : 'unknown');
+      return res.status(503).json({ error: 'Encrypted backup was not completed. Check Preview backup configuration and offsite storage.' });
     }
   });
 
