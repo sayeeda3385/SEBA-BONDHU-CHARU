@@ -5,7 +5,7 @@ const hits=new Map();
 function reply(res,status,data){res.writeHead(status,{'content-type':'application/json','cache-control':'no-store','x-content-type-options':'nosniff'});res.end(JSON.stringify(data));}
 function equal(a,b){const x=Buffer.from(String(a||'')),y=Buffer.from(String(b||''));return x.length===y.length&&timingSafeEqual(x,y);}
 async function body(req){let n=0,parts=[];for await(const p of req){n+=p.length;if(n>1100000)throw Error('Body too large');parts.push(p);}return JSON.parse(Buffer.concat(parts).toString());}
-function validPath(p){return typeof p==='string'&&p.length<=240&&!p.startsWith('/')&&!p.includes('..')&&!p.includes('\\')&&!p.startsWith('.git/')&&!p.startsWith('.github/workflows/')&&p!=='.env'&&!p.includes('.env.');}
+function validPath(p){if(typeof p!=='string'||p.length>240||p.startsWith('/')||p.includes('..')||p.includes('\\\\'))return false;const parts=p.split('/');if(parts.some(part=>part==='.git'||part==='.env'||part.startsWith('.env.')))return false;if(p.startsWith('.github/workflows/'))return false;return true;}
 async function gh(url,token,opts={}){return fetch(url,{...opts,headers:{accept:'application/vnd.github+json',authorization:'Bearer '+token,'x-github-api-version':'2022-11-28','user-agent':'seba-bondhu-preview-bridge',...(opts.headers||{})}});}
 http.createServer(async(req,res)=>{
  if(req.method==='GET'&&req.url==='/health')return reply(res,200,{ok:true,branch:BRANCH});
