@@ -104,3 +104,40 @@
 - GitHub Actions run `49007399042` (commit `8e237e2c1de1ceb9e7dee8aeff8840506d23c397`): TypeScript PASS, Unit Tests PASS, Production Build PASS।
 - **সীমাবদ্ধতা:** এই UI manual payment request সংগ্রহ করে; live bKash/Nagad/Rocket merchant API, স্বয়ংক্রিয় টাকা গ্রহণ/যাচাই বা merchant number configure করে না। গ্রাহককে কর্তৃপক্ষের নিশ্চিত অফিসিয়াল নম্বর ব্যবহার করতে হবে। Authenticated end-to-end payment → Admin approval → subscription access test এখনও আলাদা করে চালাতে হবে।
 - Render Preview auto-deploy status এই audit update-এর সময় আলাদাভাবে যাচাইাধীন; CI PASS-কে live runtime verification হিসেবে গণ্য করা হয়নি।
+
+
+## ২০২৬-১২-১৩ — Read-only Data Integrity ও Payment API E2E Verification
+
+### Neon Preview database (read-only SQL)
+- Project: `floral-tooth-74362485`, branch: `br-super-glade-bid7cq35`, database: `seba_bondhu_preview`।
+- Current `app_state` revision: **1837**।
+- Provider/Shop profiles: **414**।
+- Categories: **58 total = 52 active + 6 archived**।
+- Users: **19**; Provider candidates: **255**।
+- 414 provider-এর সবগুলোর অন্তত একটি বিদ্যমান Category ID linkage আছে।
+- একটি duplicate primary-phone group পাওয়া গেছে; পরিচয় যাচাই ছাড়া কোনো নম্বর বা প্রোফাইল পরিবর্তন করা হয়নি।
+- একটি provider profile-এর coordinates missing; 0,0 coordinate পাওয়া যায়নি। নির্ভরযোগ্য ঠিকানা/জিপিএস ছাড়া অনুমানভিত্তিক pin বসানো হয়নি।
+- Neon-এ বর্তমানে কেবল `app_state`, `app_state_backups`, `schema_migrations` application tables আছে। তাই normalized relational schema এখনো বাস্তবায়িত নয়; JSONB single-row architecture ও cross-instance concurrency risk রয়ে গেছে।
+
+### Authenticated Payment API E2E
+- Added `src/lib/payment-api.test.ts` using isolated temporary local storage; no Preview/Production credentials or database were used.
+- Covered: anonymous 401, customer payment submission, per-user payment visibility, customer review denial (403), Admin list/review, invalid approval duration rejection, approved subscription activation, repeated review rejection, and duplicate Transaction ID rejection.
+- Commit: `71de1868cb3af3f08e13a84439ed5b994e4c4a8b`
+- GitHub Actions run: `49011928151`
+- TypeScript check: PASS; Unit Tests (including authenticated API E2E): PASS; Production Build: PASS.
+- This is an automated local API integration test, **not** a real-user authenticated browser E2E against Preview. No customer/admin credentials were used.
+
+### Backup readiness check (Render Preview)
+- Render service environment key list currently includes `DATABASE_URL`, `GEMINI_API_KEY`, `GITHUB_TOKEN`, `PRIVATE_NOTES_ENCRYPTION_KEY`, `PRIVATE_NOTES_ENCRYPTION_KEY2`, `SESSION_SECRET`.
+- Required backup keys are absent: `BACKUP_LOCAL_DIR`, `BACKUP_OFFSITE_UPLOAD_URL`, `BACKUP_OFFSITE_TOKEN`, `BACKUP_RSA_PUBLIC_KEY`, `BACKUP_RSA_PRIVATE_KEY`.
+- Render service is on Free plan and no persistent disk is configured in the service details. Consequently encrypted local + offsite backup and restore drill are **NOT READY**. No secrets, endpoint or paid infrastructure were invented or added.
+
+### Remaining release blockers
+1. Additive normalized relational schema + safe backfill/dual-write design; test on a Neon temporary branch before any production application.
+2. Replace process-local login/recovery rate limits and booking locks with shared persistent controls.
+3. Resolve the one duplicate phone group and one missing-coordinate provider only after verified identity/address is supplied.
+4. Configure persistent backup disk/storage, independent HTTPS endpoint, RSA keypair and schedule; then execute checksum-verified isolated restore drill.
+5. Run real Preview customer/Admin browser E2E after authorized test credentials are available.
+6. Live merchant payment integration remains unavailable until official merchant credentials and provider approval are supplied.
+
+**Safety:** No Neon provider/customer/category records were modified; no Production branch, Production database or Production service was changed. The previous 86 profiles were not restored.
