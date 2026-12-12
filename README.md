@@ -1930,3 +1930,67 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 4. Independent encrypted backup copy ও isolated restore drill সম্পন্ন করে প্রমাণ নথিভুক্ত।
 
 **Completion Rule:** শুধু deployment LIVE হওয়া মানেই Master Requirements সম্পূর্ণ নয়। উপরের Pending কাজগুলো বাস্তব code, database, tests এবং Preview evidence দিয়ে বন্ধ না হওয়া পর্যন্ত Project Status হবে “Verification in Progress”.
+---
+
+## ৩০. Subscription, AI Failover ও GitHub Integration Addendum — ২০২৬-১২-১৩
+
+এই Addendum-এ ২০২৬-১২-১৩ তারিখে পাওয়া অতিরিক্ত Subscription, Multi-Model AI Failover, Profile Status এবং GitHub Automation নির্দেশনা আগের Master Requirements অক্ষত রেখে যুক্ত করা হলো।
+
+### ৩০.১ Subscription Global Control — Preview Implementation
+
+- Creator/Admin Dashboard-এর System Configuration-এ Subscription ও নতুন Payment Request-এর Global ON/OFF Control থাকবে।
+- এই Control-এর পরিবর্তন Server-side systemConfig-এ সংরক্ষিত হবে এবং Audit Log-এ Actor/Action-সহ রেকর্ড হবে।
+- Control OFF হলে নতুন Manual Payment Request API প্রত্যাখ্যান করবে; শুধু Frontend button disable করলেই যথেষ্ট নয়।
+- আগে থেকে অনুমোদিত Paid Subscription তার বৈধ expiresAt পর্যন্ত সচল থাকবে; Global OFF দিয়ে বিদ্যমান গ্রাহকের মেয়াদ নীরবে বাতিল করা যাবে না।
+- Customer Payment Workspace-এ Global Status এবং বন্ধ থাকার কারণ দেখাতে হবে।
+- User Profile Summary-তে প্রকৃত API/Database থেকে Subscription Plan, Active/Expired Status এবং Expiry Date দেখাতে হবে।
+- Legacy এবং Paid উভয় Subscription-এর ক্ষেত্রে বৈধ Future Expiry বাধ্যতামূলক। Expired Paid Account-কে শুধু plan === 'PAID' হওয়ার কারণে Active ধরা যাবে না।
+- Manual bKash/Nagad/Rocket Payment-এর Transaction ID Admin যাচাই করবেন। কোনো স্বয়ংক্রিয় টাকা কাটা বা Gateway Verification হয়েছে বলে দাবি করা যাবে না।
+
+### ৩০.২ Plan Catalog ও Public Subscription Landing — Pending Configuration
+
+- Free, Premium ও Enterprise Plan-এর Public Pricing/Feature Card তৈরি করা যাবে, তবে Plan Name, Price, Duration, Feature Limits, Currency এবং Eligibility একটি Server-controlled Plan Catalog থেকে আসতে হবে।
+- পূর্বের নমুনা UI-তে থাকা ৳৪৯৯/৳১,৯৯৯, ২০২৫ সালের Expiry Date, ১২০ ms Response Time এবং Static User/Agent Status যাচাইকৃত Business Data নয়; এগুলো Production UI বা Subscription Record-এ Hardcode করা যাবে না।
+- Official Merchant/Personal Payment Number, Plan Price এবং Entitlement Matrix Creator কর্তৃক নিশ্চিত না হওয়া পর্যন্ত Public Payment Instruction বা Paid Feature Limit চালু করা যাবে না।
+- Public Landing Page ও Subscription Workspace-এ বিদ্যমান Forest Green UI-এর সঙ্গে Terracotta Accent ব্যবহার করা যেতে পারে; বর্তমান Marketplace Landing-এর ছবি/বিষয়বস্তু থেকে Subscription Landing আলাদা থাকবে।
+
+### ৩০.৩ AI Failover Architecture
+
+- বর্তমান Preview AI Service-এ Gemini Primary Model (GEMINI_MODEL, Default gemini-2.5-flash) এবং Fallback Model (GEMINI_FALLBACK_MODEL, Default gemini-2.0-flash) ক্রমানুসারে চেষ্টা করার Failover Logic আছে।
+- Provider উভয়ই ব্যর্থ/অনুপলব্ধ হলে deterministic Local Reply ও Customer Care Escalation ব্যবহার করতে হবে; কোনো ভুয়া Agent Health, Load বা Response Time দেখানো যাবে না।
+- Alpha/Beta/Gamma নামে Static Status Card-কে বাস্তব Multi-Agent Runtime বলা যাবে না। পৃথক Safety Agent বা অতিরিক্ত Provider যুক্ত করতে হলে আলাদা বাস্তব Runtime, Credentials, Timeout, Health Check, Logging, Budget এবং Failure Test প্রয়োজন।
+- AI-এর কোনো Agent Booking Finalize, Payment Approve, Subscription Activate, Role Change বা Data Delete করতে পারবে না—অনুমোদিত Server-side Workflow ও সংশ্লিষ্ট ব্যবহারকারীর স্পষ্ট অনুমোদন ছাড়া।
+
+### ৩০.৪ GitHub ও Deployment Automation
+
+- Canonical Repository: sayeeda3385/SEBA-BONDHU-CHARU।
+- Preview Deployment-এর Source Branch: preview/verified-foundation; Preview Service-এ Auto Deploy enabled। Preview Branch-এ Commit হলেই Render Deploy Queue হবে; একই Commit-এর পর অপ্রয়োজনে দ্বিতীয় Manual Deploy চালানো যাবে না।
+- Production Repository/Service/Database/Secrets এই Addendum বা Preview Implementation-এর অংশ নয়।
+- ChatGPT-এর সংযুক্ত GitHub Integration দিয়ে অনুমোদিত Repository-তে সরাসরি Read/Write Commit করা সম্ভব হলে আলাদা GitHub Bridge Service প্রয়োজন নেই।
+- Application-এর জন্য ভবিষ্যতে GitHub Write Integration প্রয়োজন হলে GitHub App বা Fine-Grained Token ব্যবহার করতে হবে; Repository Owner/Name, Branch ও Path Server-side Allowlist দিয়ে সীমাবদ্ধ করতে হবে। Public arbitrary-write Endpoint, hardcoded fallback secret, Client-side Token বা unrestricted branch push নিষিদ্ধ।
+- GITHUB_TOKEN কখনো Frontend Bundle, Repository Source, Logs বা Chat Context-এ প্রকাশ করা যাবে না।
+- Render-এর Ephemeral Runtime-এ git add . && git push-ভিত্তিক Auto-Sync Script ব্যবহার করা যাবে না। এতে Secret/Build Artifact ভুল করে Commit হওয়ার ঝুঁকি আছে এবং Render Deployment-এর স্বাভাবিক GitHub Auto Deploy Workflow-এর বিকল্প নয়।
+
+### ৩০.৫ ২০২৬-১২-১৩ Preview Code Changes
+
+নিম্নলিখিত পরিবর্তনগুলো preview/verified-foundation-এ Commit করা হয়েছে:
+
+1. SystemConfig-এ Subscription Global Control Setting যোগ।
+2. Admin Settings API-তে Global Control সংরক্ষণ ও Audit Summary যুক্ত।
+3. Global Control OFF থাকলে Backend থেকে নতুন Manual Payment Request Block।
+4. Subscription Status API-তে Global Availability যুক্ত।
+5. Customer Payment Workspace-এ Disabled Status/Message এবং Submit Guard যুক্ত।
+6. Admin Dashboard-এ Subscription Global ON/OFF Control যুক্ত।
+7. User Profile Summary-তে Database-backed Subscription Plan/Status/Expiry যুক্ত।
+8. Legacy Subscription Access Helper-এ Expiry Validation সংশোধন।
+
+**Deployment Safety:** এই পরিবর্তনগুলো কেবল Preview Branch-এর জন্য। Auto Deploy-এর পর Build, Health, Subscription API, Admin Toggle, Payment Submission Block/Allow এবং Existing Active Subscription Expiry আচরণ যাচাই না করা পর্যন্ত Feature-গুলোকে পূর্ণ Acceptance PASS বলা যাবে না।
+
+### ৩০.৬ Remaining Acceptance Work
+
+- Official Plan Catalog ও Pricing/Duration/Feature Entitlement Creator দ্বারা নিশ্চিত করা।
+- Terracotta Subscription Landing Page-কে বাস্তব Plan Catalog ও Payment Workspace-এর সঙ্গে যুক্ত করা।
+- Primary/Fallback AI Model Failure, Timeout, Invalid Response, Budget Exhaustion ও Local Escalation-এর Automated Test।
+- Multi-Agent Safety Layer চাইলে বাস্তব Provider/Runtime হিসেবে পৃথকভাবে বাস্তবায়ন ও যাচাই।
+- Global Subscription OFF/ON, নতুন Payment Request Reject/Accept, Admin Approval এবং Expiry Extension-এর End-to-End Test।
+- Preview Deploy ও API Health যাচাই; কোনো Production Resource পরিবর্তন নয়।
