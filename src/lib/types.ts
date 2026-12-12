@@ -424,6 +424,8 @@ export interface PasswordResetGrant {
 
 export interface SystemConfig {
   aiEnabled: boolean;
+  /** Controls new subscription payment requests; existing paid access remains valid until expiry. */
+  subscriptionEnabled?: boolean;
   aiDailyBudgetTokens: number;
   aiTokensUsedToday: number;
   contactSharingPolicy: 'after_acceptance' | 'always_masked' | 'public_provider';
