@@ -141,3 +141,14 @@
 6. Live merchant payment integration remains unavailable until official merchant credentials and provider approval are supplied.
 
 **Safety:** No Neon provider/customer/category records were modified; no Production branch, Production database or Production service was changed. The previous 86 profiles were not restored.
+
+
+## ২০২৬-১২-১৩ — Shared Authentication Rate Limiting Update
+
+- `public.auth_rate_limits` PostgreSQL table is created additively at Preview startup.
+- Login failure counts and lockout expiry are persisted using hashed phone identifiers; login, recovery-code reset, supervised grant reset and reset-status checks now await the shared limiter.
+- Password-recovery request throttling stores hashed IP/phone buckets with a one-hour window.
+- No provider/customer/category records were changed by this implementation.
+- Commit: `ea5ab096fd32ac872fe7ec47dd1cafc03c2fb7f1`; CI run `49015278898`: TypeScript, unit tests and production build PASS.
+- Render Preview deploy `dep-dceprvnmo9as73anrfig`: LIVE. Neon read-only catalog query confirmed `public.auth_rate_limits` exists (0 rows at verification time).
+- Remaining: distributed booking-slot lock is still process-local; full browser-level authentication and recovery E2E remain pending.
