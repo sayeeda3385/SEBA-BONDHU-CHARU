@@ -43,6 +43,9 @@ import { isProtectedProviderId } from './src/server/protectedRecords';
 import {
   allowRecoveryRequest,
   appendAuditLog,
+  claimBookingSlot,
+  confirmBookingSlot,
+  releaseBookingSlot,
   checkLoginRateLimit,
   clearLoginFailures,
   getDb,
@@ -66,23 +69,6 @@ const roadDistanceCache = new Map<string, number | null>();
 let lastRoutingRequestAt = 0;
 let routingQueue: Promise<void> = Promise.resolve();
 
-const bookingSlotLocks = new Map<string, Promise<void>>();
-
-function bookingSlotKey(providerId: string, scheduledDate: string, scheduledTime: string, serviceMode: string, selectedBranchId?: string) {
-  return [providerId, scheduledDate, scheduledTime, serviceMode, selectedBranchId || ''].join('|');
-}
-
-async function acquireBookingSlotLock(key: string): Promise<() => void> {
-  const previous = bookingSlotLocks.get(key) || Promise.resolve();
-  let release!: () => void;
-  const current = new Promise<void>((resolve) => { release = resolve; });
-  bookingSlotLocks.set(key, current);
-  await previous;
-  return () => {
-    release();
-    if (bookingSlotLocks.get(key) === current) bookingSlotLocks.delete(key);
-  };
-}
 
 async function getRoadDistances(origin: RoutingPoint, destinations: RoutingPoint[]): Promise<(number | null)[]> {
   const valid = (p: RoutingPoint) => Number.isFinite(p.lat) && Number.isFinite(p.lng) &&
@@ -1669,65 +1655,74 @@ export function createApp() {
       return res.status(400).json({ error: 'তারিখ ও সময় নির্ধারণ করুন।' });
     }
 
-    const slotKey = bookingSlotKey(provider.id, String(scheduledDate), String(scheduledTime), serviceMode, typeof selectedBranchId === 'string' ? selectedBranchId : undefined);
-    const releaseSlot = await acquireBookingSlotLock(slotKey);
-    try {
-      if (hasBookingSlotConflict(db.bookings, {
+    const slotReservation = {
       providerId: provider.id,
       scheduledDate: String(scheduledDate),
       scheduledTime: String(scheduledTime),
-      serviceMode,
-      selectedBranchId: typeof selectedBranchId === 'string' ? selectedBranchId : undefined,
+      selectedBranchId: serviceMode === 'shop' && typeof selectedBranchId === 'string' ? selectedBranchId : undefined,
+    };
+    const holdId = `hold-${crypto.randomUUID()}`;
+    const claimed = await claimBookingSlot(slotReservation, holdId);
+    if (!claimed) {
+      return res.status(409).json({ error: 'এই প্রোভাইডারের নির্বাচিত সময়টি ইতোমধ্যে বুকিংয়ের জন্য সংরক্ষিত। অনুগ্রহ করে অন্য সময় নির্বাচন করুন।' });
+    }
+    let confirmed = false;
+    try {
+      if (hasBookingSlotConflict(db.bookings, {
+        providerId: provider.id,
+        scheduledDate: String(scheduledDate),
+        scheduledTime: String(scheduledTime),
+        serviceMode,
+        selectedBranchId: slotReservation.selectedBranchId,
       })) {
         return res.status(409).json({ error: 'এই প্রোভাইডারের নির্বাচিত সময়টি ইতোমধ্যে বুকিংয়ের জন্য সংরক্ষিত। অনুগ্রহ করে অন্য সময় নির্বাচন করুন।' });
       }
-    if (!description || String(description).trim().length < 5) {
-      return res.status(400).json({ error: 'কাজের সংক্ষিপ্ত বিবরণ লিখুন।' });
-    }
+      if (!description || String(description).trim().length < 5) {
+        return res.status(400).json({ error: 'কাজের সংক্ষিপ্ত বিবরণ লিখুন।' });
+      }
 
-    const now = new Date().toISOString();
-    const booking: Booking = {
-      id: `bk-${crypto.randomUUID().slice(0, 6)}`,
-      customerId: auth.userId,
-      customerName: auth.fullName,
-      providerId: provider.id,
-      providerName: provider.displayName,
-      categoryId: category?.id || provider.categoryIds[0],
-      serviceMode,
-      requestedLocationId: requestedLocationId || null,
-      requestedAddress:
-        serviceMode === 'shop'
+      const now = new Date().toISOString();
+      const booking: Booking = {
+        id: `bk-${crypto.randomUUID().slice(0, 6)}`,
+        customerId: auth.userId,
+        customerName: auth.fullName,
+        providerId: provider.id,
+        providerName: provider.displayName,
+        categoryId: category?.id || provider.categoryIds[0],
+        serviceMode,
+        requestedLocationId: requestedLocationId || null,
+        requestedAddress: serviceMode === 'shop'
           ? provider.branches?.find((b) => b.id === selectedBranchId)?.address || provider.addressBn
           : String(requestedAddress).trim(),
-      landmark: landmark ? String(landmark).trim() : undefined,
-      selectedBranchId: selectedBranchId || undefined,
-      scheduledDate: String(scheduledDate),
-      scheduledTime: String(scheduledTime),
-      description: String(description).trim(),
-      customFieldValues: customFieldValues && typeof customFieldValues === 'object' ? customFieldValues : {},
-      travelFeeEstimate: serviceMode === 'home' ? provider.travelFeeBase : 0,
-      status: 'pending_provider_response',
-      version: 1,
-      quotation: null,
-      statusHistory: [
-        {
+        landmark: landmark ? String(landmark).trim() : undefined,
+        selectedBranchId: slotReservation.selectedBranchId,
+        scheduledDate: String(scheduledDate),
+        scheduledTime: String(scheduledTime),
+        description: String(description).trim(),
+        customFieldValues: customFieldValues && typeof customFieldValues === 'object' ? customFieldValues : {},
+        travelFeeEstimate: serviceMode === 'home' ? provider.travelFeeBase : 0,
+        status: 'pending_provider_response',
+        version: 1,
+        quotation: null,
+        statusHistory: [{
           oldStatus: null,
           newStatus: 'pending_provider_response',
           actorId: auth.userId,
           actorName: auth.fullName,
           note: `${serviceMode === 'home' ? 'হোম সার্ভিস' : 'দোকান ভিজিট'} বুকিং অনুরোধ তৈরি হয়েছে`,
           timestamp: now,
-        },
-      ],
-      createdAt: now,
-      updatedAt: now,
-    };
-
+        }],
+        createdAt: now,
+        updatedAt: now,
+      };
       db.bookings.unshift(booking);
       persistDb();
+      await flushPersistentStore();
+      await confirmBookingSlot(slotReservation, holdId, booking.id);
+      confirmed = true;
       return res.status(201).json({ booking });
     } finally {
-      releaseSlot();
+      if (!confirmed) await releaseBookingSlot(slotReservation);
     }
   });
 
@@ -1896,6 +1891,15 @@ export function createApp() {
     }
 
     persistDb();
+    if (nextStatus === 'cancelled' || nextStatus === 'completed') {
+      await flushPersistentStore();
+      await releaseBookingSlot({
+        providerId: booking.providerId,
+        scheduledDate: booking.scheduledDate,
+        scheduledTime: booking.scheduledTime,
+        selectedBranchId: booking.serviceMode === 'shop' ? booking.selectedBranchId : undefined,
+      }, booking.id);
+    }
     res.json({ booking });
   });
 
