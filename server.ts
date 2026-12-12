@@ -1659,6 +1659,7 @@ export function createApp() {
       providerId: provider.id,
       scheduledDate: String(scheduledDate),
       scheduledTime: String(scheduledTime),
+      serviceMode,
       selectedBranchId: serviceMode === 'shop' && typeof selectedBranchId === 'string' ? selectedBranchId : undefined,
     };
     const holdId = `hold-${crypto.randomUUID()}`;
@@ -1897,6 +1898,7 @@ export function createApp() {
         providerId: booking.providerId,
         scheduledDate: booking.scheduledDate,
         scheduledTime: booking.scheduledTime,
+        serviceMode: booking.serviceMode,
         selectedBranchId: booking.serviceMode === 'shop' ? booking.selectedBranchId : undefined,
       }, booking.id);
     }
