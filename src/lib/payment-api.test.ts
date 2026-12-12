@@ -70,8 +70,8 @@ test('manual payment API enforces ownership, Admin review and subscription activ
       method: 'bkash',
       senderNumber: '01712345678',
       transactionId: 'E2EPAY123456',
-      amount: 500,
-      planCode: 'BASIC_30D',
+      amount: 499,
+      planCode: 'PREMIUM_30D',
     };
     const submitted = await request('/api/payments/manual', customerToken, {
       method: 'POST',
@@ -113,14 +113,14 @@ test('manual payment API enforces ownership, Admin review and subscription activ
     assert.equal(approved.status, 200);
     const approvedBody = await approved.json() as { item: { status: string }; subscription: { planCode: string; expiresAt: string } };
     assert.equal(approvedBody.item.status, 'approved');
-    assert.equal(approvedBody.subscription.planCode, 'BASIC_30D');
+    assert.equal(approvedBody.subscription.planCode, 'PREMIUM_30D');
     assert.ok(Date.parse(approvedBody.subscription.expiresAt) > Date.now());
 
     const subscription = await request('/api/subscription/me', customerToken);
     assert.equal(subscription.status, 200);
     const subscriptionBody = await subscription.json() as { active: boolean; subscription: { planCode: string } };
     assert.equal(subscriptionBody.active, true);
-    assert.equal(subscriptionBody.subscription.planCode, 'BASIC_30D');
+    assert.equal(subscriptionBody.subscription.planCode, 'PREMIUM_30D');
 
     const duplicateReview = await request(`/api/payments/manual/${submittedBody.item.id}/review`, adminToken, {
       method: 'POST',
