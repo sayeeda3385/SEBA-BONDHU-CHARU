@@ -30,7 +30,7 @@
 ## Data Integrity Notes
 
 - 414 provider profiles database-এ বর্তমান count; user instruction অনুযায়ী পুরোনো 86 profile restore করা হয়নি।
-- Runtime protected-data gate-এর “27 categories / 28 baseline provider IDs” হলো protected baseline subset; এটি মোট database count নয়। Database-এর মোট count আলাদা query-তে 58 categories / 414 providers পাওয়া গেছে।
+- Runtime protected-data gate-এর “27 categories / 28 baseline provider IDs” হলো protected baseline subset; এটি মোট database count নয়। Database-এর মোট count 58 categories (52 active + 6 archived) / 414 providers।
 - 52-category target পূরণের আগে category references ও profile links যাচাই করা আবশ্যক; blind deletion নিষিদ্ধ।
 
 ## নিরাপত্তা সীমা
@@ -39,9 +39,8 @@
 
 ## Next Actions
 
-1. 58→52 category reconciliation with reference checks.
-2. 414 provider integrity and location/category linkage audit.
-3. Normalized PostgreSQL schema + transactional migrations.
-4. Shared rate limiting and distributed booking slot protection.
-5. Private quotation PDF, media storage, notification and RBAC E2E tests.
-6. Independent encrypted backup + restore drill.
+1. 414 provider integrity and location/category linkage audit (active 52 categories).
+2. Normalized PostgreSQL schema + transactional migrations.
+3. Shared rate limiting and distributed booking slot protection.
+4. Private quotation PDF, media storage, notification and RBAC E2E tests.
+5. Independent encrypted backup + restore drill.
