@@ -261,6 +261,13 @@ export async function initializePersistentStore(): Promise<void> {
     expires_at TIMESTAMPTZ,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`;
+  // Persist the resource dimensions so cross-mode claims can be checked atomically.
+  await sql`ALTER TABLE public.booking_slot_reservations
+    ADD COLUMN IF NOT EXISTS provider_id TEXT,
+    ADD COLUMN IF NOT EXISTS scheduled_date TEXT,
+    ADD COLUMN IF NOT EXISTS scheduled_time TEXT,
+    ADD COLUMN IF NOT EXISTS service_mode TEXT,
+    ADD COLUMN IF NOT EXISTS branch_id TEXT`;
   await sql`CREATE TABLE IF NOT EXISTS public.auth_rate_limits (
     bucket_key TEXT PRIMARY KEY,
     failure_count INTEGER NOT NULL DEFAULT 0,
@@ -493,35 +500,75 @@ export async function clearLoginFailures(phoneKey: string): Promise<void> {
   loginAttempts.delete(phoneKey);
 }
 
-const localBookingSlotReservations = new Map<string, string>();
+type BookingSlotResource = {
+  providerId: string;
+  scheduledDate: string;
+  scheduledTime: string;
+  serviceMode: 'home' | 'shop';
+  selectedBranchId?: string;
+};
+type LocalSlotReservation = { holdId: string; bookingId?: string; slot: BookingSlotResource };
+const localBookingSlotReservations = new Map<string, LocalSlotReservation>();
 
-export async function claimBookingSlot(slot: {
-  providerId: string; scheduledDate: string; scheduledTime: string; selectedBranchId?: string;
-}, holdId: string): Promise<boolean> {
-  const branchKey = slot.selectedBranchId || '';
-  const key = hashToken([slot.providerId, slot.scheduledDate, slot.scheduledTime, branchKey].join('|'));
+function bookingSlotKey(slot: BookingSlotResource): string {
+  const branchKey = slot.serviceMode === 'shop' && slot.selectedBranchId ? slot.selectedBranchId : '';
+  return hashToken([slot.providerId, slot.scheduledDate, slot.scheduledTime, branchKey].join('|'));
+}
+
+function bookingSlotsConflict(a: BookingSlotResource, b: BookingSlotResource): boolean {
+  if (a.providerId !== b.providerId || a.scheduledDate !== b.scheduledDate || a.scheduledTime !== b.scheduledTime) return false;
+  return !(a.serviceMode === 'shop' && b.serviceMode === 'shop' &&
+    a.selectedBranchId && b.selectedBranchId && a.selectedBranchId !== b.selectedBranchId);
+}
+
+export async function claimBookingSlot(slot: BookingSlotResource, holdId: string): Promise<boolean> {
+  const key = bookingSlotKey(slot);
   if (!databaseUrl) {
-    if (localBookingSlotReservations.has(key)) return false;
-    localBookingSlotReservations.set(key, holdId);
+    if ([...localBookingSlotReservations.values()].some((entry) => bookingSlotsConflict(entry.slot, slot))) return false;
+    localBookingSlotReservations.set(key, { holdId, slot });
     return true;
   }
-  const rows = await getNeonSql()`INSERT INTO public.booking_slot_reservations (slot_key, booking_id, expires_at, updated_at)
-    VALUES (${key}, ${holdId}, NOW() + INTERVAL '5 minutes', NOW())
+  // A transaction-scoped advisory lock serializes every claim for this provider/date/time,
+  // while the predicate preserves independent explicitly identified shop branches.
+  const rows = await getNeonSql()`WITH slot_lock AS MATERIALIZED (
+      SELECT pg_advisory_xact_lock(hashtextextended(${[slot.providerId, slot.scheduledDate, slot.scheduledTime].join('|')}, 0))
+    )
+    INSERT INTO public.booking_slot_reservations
+      (slot_key, booking_id, expires_at, updated_at, provider_id, scheduled_date, scheduled_time, service_mode, branch_id)
+    SELECT ${key}, ${holdId}, NOW() + INTERVAL '5 minutes', NOW(),
+      ${slot.providerId}, ${slot.scheduledDate}, ${slot.scheduledTime}, ${slot.serviceMode},
+      ${slot.serviceMode === 'shop' ? slot.selectedBranchId || null : null}
+    FROM slot_lock
+    WHERE NOT EXISTS (
+      SELECT 1 FROM public.booking_slot_reservations existing
+      WHERE existing.provider_id = ${slot.providerId}
+        AND existing.scheduled_date = ${slot.scheduledDate}
+        AND existing.scheduled_time = ${slot.scheduledTime}
+        AND (existing.expires_at IS NULL OR existing.expires_at > NOW())
+        AND NOT (
+          ${slot.serviceMode === 'shop'} AND existing.service_mode = 'shop'
+          AND ${slot.selectedBranchId || null} IS NOT NULL
+          AND existing.branch_id IS NOT NULL
+          AND existing.branch_id <> ${slot.selectedBranchId || null}
+        )
+    )
     ON CONFLICT (slot_key) DO UPDATE SET booking_id = EXCLUDED.booking_id,
-      expires_at = EXCLUDED.expires_at, updated_at = NOW()
+      expires_at = EXCLUDED.expires_at, updated_at = NOW(),
+      provider_id = EXCLUDED.provider_id, scheduled_date = EXCLUDED.scheduled_date,
+      scheduled_time = EXCLUDED.scheduled_time, service_mode = EXCLUDED.service_mode,
+      branch_id = EXCLUDED.branch_id
     WHERE public.booking_slot_reservations.expires_at IS NOT NULL
       AND public.booking_slot_reservations.expires_at < NOW()
     RETURNING slot_key` as unknown as Array<{ slot_key: string }>;
   return rows.length > 0;
 }
 
-export async function confirmBookingSlot(slot: {
-  providerId: string; scheduledDate: string; scheduledTime: string; selectedBranchId?: string;
-}, holdId: string, bookingId: string): Promise<void> {
-  const key = hashToken([slot.providerId, slot.scheduledDate, slot.scheduledTime, slot.selectedBranchId || ''].join('|'));
+export async function confirmBookingSlot(slot: BookingSlotResource, holdId: string, bookingId: string): Promise<void> {
+  const key = bookingSlotKey(slot);
   if (!databaseUrl) {
-    if (localBookingSlotReservations.get(key) !== holdId) throw new Error('Booking slot reservation was lost before confirmation.');
-    localBookingSlotReservations.set(key, bookingId);
+    const current = localBookingSlotReservations.get(key);
+    if (current?.holdId !== holdId) throw new Error('Booking slot reservation was lost before confirmation.');
+    localBookingSlotReservations.set(key, { ...current, bookingId });
     return;
   }
   const rows = await getNeonSql()`UPDATE public.booking_slot_reservations SET booking_id = ${bookingId}, expires_at = NULL, updated_at = NOW()
@@ -529,13 +576,11 @@ export async function confirmBookingSlot(slot: {
   if (!rows.length) throw new Error('Booking slot reservation was lost before confirmation.');
 }
 
-export async function releaseBookingSlot(slot: {
-  providerId: string; scheduledDate: string; scheduledTime: string; selectedBranchId?: string;
-}, bookingId?: string): Promise<void> {
-  const key = hashToken([slot.providerId, slot.scheduledDate, slot.scheduledTime, slot.selectedBranchId || ''].join('|'));
+export async function releaseBookingSlot(slot: BookingSlotResource, bookingId?: string): Promise<void> {
+  const key = bookingSlotKey(slot);
   if (!databaseUrl) {
     const current = localBookingSlotReservations.get(key);
-    if (bookingId ? current === bookingId : Boolean(current?.startsWith('hold-'))) localBookingSlotReservations.delete(key);
+    if (bookingId ? current?.bookingId === bookingId : Boolean(current && !current.bookingId)) localBookingSlotReservations.delete(key);
     return;
   }
   if (bookingId) {
