@@ -255,6 +255,13 @@ function getNeonSql() {
 
 export async function initializePersistentStore(): Promise<void> {
   const sql = getNeonSql();
+  await sql`CREATE TABLE IF NOT EXISTS public.auth_rate_limits (
+    bucket_key TEXT PRIMARY KEY,
+    failure_count INTEGER NOT NULL DEFAULT 0,
+    window_started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    lock_until_ms BIGINT NOT NULL DEFAULT 0,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`;
   const rows = await sql`SELECT state, revision FROM public.app_state WHERE id = 1` as unknown as Array<Record<string, any>>;
   if (rows.length > 0) {
     cachedState = rows[0].state as DatabaseState;
@@ -434,31 +441,69 @@ export function appendAuditLog(entry: Omit<AuditLogEntry, 'id' | 'timestamp'>): 
   return fullEntry;
 }
 
-// Login brute-force protection
+// Shared PostgreSQL-backed brute-force protection. The local map is used only by isolated tests/dev without DATABASE_URL.
 const loginAttempts = new Map<string, { count: number; lockUntil: number }>();
+const recoveryAttempts = new Map<string, number[]>();
 
-export function checkLoginRateLimit(phoneKey: string): { allowed: boolean; retryAfterSec?: number } {
+export async function checkLoginRateLimit(phoneKey: string): Promise<{ allowed: boolean; retryAfterSec?: number }> {
+  if (databaseUrl) {
+    const rows = await getNeonSql()`SELECT lock_until_ms FROM public.auth_rate_limits WHERE bucket_key = ${`login:${hashToken(phoneKey)}`} LIMIT 1` as unknown as Array<{ lock_until_ms: string | number | null }>;
+    const lockUntil = Number(rows[0]?.lock_until_ms || 0);
+    if (lockUntil > Date.now()) return { allowed: false, retryAfterSec: Math.ceil((lockUntil - Date.now()) / 1000) };
+    return { allowed: true };
+  }
   const rec = loginAttempts.get(phoneKey);
-  if (!rec) return { allowed: true };
-  if (rec.lockUntil && Date.now() < rec.lockUntil) {
-    return { allowed: false, retryAfterSec: Math.ceil((rec.lockUntil - Date.now()) / 1000) };
-  }
-  if (rec.lockUntil && Date.now() >= rec.lockUntil) {
-    loginAttempts.delete(phoneKey);
-  }
+  if (rec?.lockUntil && Date.now() < rec.lockUntil) return { allowed: false, retryAfterSec: Math.ceil((rec.lockUntil - Date.now()) / 1000) };
+  if (rec?.lockUntil) loginAttempts.delete(phoneKey);
   return { allowed: true };
 }
 
-export function recordLoginFailure(phoneKey: string): void {
+export async function recordLoginFailure(phoneKey: string): Promise<void> {
+  if (databaseUrl) {
+    const key = `login:${hashToken(phoneKey)}`;
+    const rows = await getNeonSql()`INSERT INTO public.auth_rate_limits (bucket_key, failure_count, window_started_at, lock_until_ms, updated_at)
+      VALUES (${key}, 1, NOW(), 0, NOW())
+      ON CONFLICT (bucket_key) DO UPDATE SET
+        failure_count = CASE WHEN public.auth_rate_limits.window_started_at < NOW() - INTERVAL '15 minutes' THEN 1 ELSE public.auth_rate_limits.failure_count + 1 END,
+        window_started_at = CASE WHEN public.auth_rate_limits.window_started_at < NOW() - INTERVAL '15 minutes' THEN NOW() ELSE public.auth_rate_limits.window_started_at END,
+        updated_at = NOW()
+      RETURNING failure_count` as unknown as Array<{ failure_count: number }>;
+    const count = Number(rows[0]?.failure_count || 1);
+    const lockMs = count >= 5 ? Math.min(300_000, 15_000 * Math.pow(2, count - 5)) : 0;
+    if (lockMs) await getNeonSql()`UPDATE public.auth_rate_limits SET lock_until_ms = ${Date.now() + lockMs}, updated_at = NOW() WHERE bucket_key = ${key}`;
+    return;
+  }
   const prev = loginAttempts.get(phoneKey) || { count: 0, lockUntil: 0 };
   const nextCount = prev.count + 1;
   const lockMs = nextCount >= 5 ? Math.min(300_000, 15_000 * Math.pow(2, nextCount - 5)) : 0;
-  loginAttempts.set(phoneKey, {
-    count: nextCount,
-    lockUntil: lockMs > 0 ? Date.now() + lockMs : 0,
-  });
+  loginAttempts.set(phoneKey, { count: nextCount, lockUntil: lockMs > 0 ? Date.now() + lockMs : 0 });
 }
 
-export function clearLoginFailures(phoneKey: string): void {
+export async function clearLoginFailures(phoneKey: string): Promise<void> {
+  if (databaseUrl) {
+    await getNeonSql()`DELETE FROM public.auth_rate_limits WHERE bucket_key = ${`login:${hashToken(phoneKey)}`}`;
+    return;
+  }
   loginAttempts.delete(phoneKey);
+}
+
+export async function allowRecoveryRequest(ip: string, phone: string): Promise<boolean> {
+  const now = Date.now();
+  const keys = [`recovery:ip:${hashToken(ip)}`, `recovery:phone:${hashToken(phone)}`];
+  if (databaseUrl) {
+    const sql = getNeonSql();
+    const rows = await sql`SELECT bucket_key, failure_count, window_started_at FROM public.auth_rate_limits WHERE bucket_key IN (${keys[0]}, ${keys[1]})` as unknown as Array<{ bucket_key: string; failure_count: number; window_started_at: string }>;
+    if (rows.some((row) => new Date(row.window_started_at).getTime() > now - 60 * 60 * 1000 && Number(row.failure_count) >= 5)) return false;
+    for (const key of keys) await sql`INSERT INTO public.auth_rate_limits (bucket_key, failure_count, window_started_at, lock_until_ms, updated_at)
+      VALUES (${key}, 1, NOW(), 0, NOW())
+      ON CONFLICT (bucket_key) DO UPDATE SET
+        failure_count = CASE WHEN public.auth_rate_limits.window_started_at < NOW() - INTERVAL '1 hour' THEN 1 ELSE public.auth_rate_limits.failure_count + 1 END,
+        window_started_at = CASE WHEN public.auth_rate_limits.window_started_at < NOW() - INTERVAL '1 hour' THEN NOW() ELSE public.auth_rate_limits.window_started_at END,
+        updated_at = NOW()`;
+    return true;
+  }
+  const recent = keys.map((key) => (recoveryAttempts.get(key) || []).filter((time) => now - time < 60 * 60 * 1000));
+  if (recent.some((items) => items.length >= 5)) return false;
+  keys.forEach((key, index) => recoveryAttempts.set(key, [...recent[index], now]));
+  return true;
 }
