@@ -255,6 +255,12 @@ function getNeonSql() {
 
 export async function initializePersistentStore(): Promise<void> {
   const sql = getNeonSql();
+  await sql`CREATE TABLE IF NOT EXISTS public.booking_slot_reservations (
+    slot_key TEXT PRIMARY KEY,
+    booking_id TEXT NOT NULL,
+    expires_at TIMESTAMPTZ,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`;
   await sql`CREATE TABLE IF NOT EXISTS public.auth_rate_limits (
     bucket_key TEXT PRIMARY KEY,
     failure_count INTEGER NOT NULL DEFAULT 0,
@@ -485,6 +491,44 @@ export async function clearLoginFailures(phoneKey: string): Promise<void> {
     return;
   }
   loginAttempts.delete(phoneKey);
+}
+
+export async function claimBookingSlot(slot: {
+  providerId: string; scheduledDate: string; scheduledTime: string; selectedBranchId?: string;
+}, holdId: string): Promise<boolean> {
+  if (!databaseUrl) return true;
+  const branchKey = slot.selectedBranchId || '';
+  const key = hashToken([slot.providerId, slot.scheduledDate, slot.scheduledTime, branchKey].join('|'));
+  const rows = await getNeonSql()`INSERT INTO public.booking_slot_reservations (slot_key, booking_id, expires_at, updated_at)
+    VALUES (${key}, ${holdId}, NOW() + INTERVAL '5 minutes', NOW())
+    ON CONFLICT (slot_key) DO UPDATE SET booking_id = EXCLUDED.booking_id,
+      expires_at = EXCLUDED.expires_at, updated_at = NOW()
+    WHERE public.booking_slot_reservations.expires_at IS NOT NULL
+      AND public.booking_slot_reservations.expires_at < NOW()
+    RETURNING slot_key` as unknown as Array<{ slot_key: string }>;
+  return rows.length > 0;
+}
+
+export async function confirmBookingSlot(slot: {
+  providerId: string; scheduledDate: string; scheduledTime: string; selectedBranchId?: string;
+}, holdId: string, bookingId: string): Promise<void> {
+  if (!databaseUrl) return;
+  const key = hashToken([slot.providerId, slot.scheduledDate, slot.scheduledTime, slot.selectedBranchId || ''].join('|'));
+  const rows = await getNeonSql()`UPDATE public.booking_slot_reservations SET booking_id = ${bookingId}, expires_at = NULL, updated_at = NOW()
+    WHERE slot_key = ${key} AND booking_id = ${holdId} RETURNING slot_key` as unknown as Array<{ slot_key: string }>;
+  if (!rows.length) throw new Error('Booking slot reservation was lost before confirmation.');
+}
+
+export async function releaseBookingSlot(slot: {
+  providerId: string; scheduledDate: string; scheduledTime: string; selectedBranchId?: string;
+}, bookingId?: string): Promise<void> {
+  if (!databaseUrl) return;
+  const key = hashToken([slot.providerId, slot.scheduledDate, slot.scheduledTime, slot.selectedBranchId || ''].join('|'));
+  if (bookingId) {
+    await getNeonSql()`DELETE FROM public.booking_slot_reservations WHERE slot_key = ${key} AND booking_id = ${bookingId}`;
+  } else {
+    await getNeonSql()`DELETE FROM public.booking_slot_reservations WHERE slot_key = ${key} AND expires_at IS NOT NULL`;
+  }
 }
 
 export async function allowRecoveryRequest(ip: string, phone: string): Promise<boolean> {
