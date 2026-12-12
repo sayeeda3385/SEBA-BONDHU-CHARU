@@ -22,6 +22,7 @@ import { PhonebookContactButton } from './PhonebookContactButton';
 import { ProfileImagePicker } from './ProfileImagePicker';
 import { RegistrationLocationSelector, type RegistrationAddressParts } from './RegistrationLocationSelector';
 import { AdminPaymentReview } from './AdminPaymentReview';
+import { SubscriptionPlanManager } from './SubscriptionPlanManager';
 
 const AdminAnalyticsSection = lazy(() => import('./AdminAnalyticsSection').then((module) => ({ default: module.AdminAnalyticsSection })));
 const PrivateNotesWorkspace = lazy(() => import('./PrivateNotesWorkspace').then((module) => ({ default: module.PrivateNotesWorkspace })));
@@ -584,6 +585,7 @@ export function AdminDashboard({
               </div>
             </div>
           )}
+          {sysConfig && <SubscriptionPlanManager plans={sysConfig.subscriptionPlans || []} onSaved={(plans) => setSysConfig((current) => current ? { ...current, subscriptionPlans: plans } : current)} />}
         </div>
       )}
 
