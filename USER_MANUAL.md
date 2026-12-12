@@ -66,3 +66,12 @@
 - Preview data পরিবর্তনের আগে verified backup ও rollback plan বাধ্যতামূলক।
 - Production, main branch, Production DB, DNS এবং PRINT CHARU এই কাজের আওতার বাইরে।
 - Build Success মানেই Feature Acceptance PASS নয়; API, Android, Authorization, Persistence ও Restore Test-এর evidence রাখতে হবে।
+
+
+## Manual Subscription Payment
+
+1. লগইন করে **ইউজার প্যানেল → পেমেন্ট** খুলুন।
+2. কর্তৃপক্ষের কাছ থেকে নিশ্চিত অফিসিয়াল পেমেন্ট নম্বরে বিকাশ/নগদ/রকেট দিয়ে টাকা পাঠান।
+3. পেমেন্ট মাধ্যম, প্রেরক নম্বর, Transaction ID, পরিমাণ এবং Admin-নির্ধারিত প্যাকেজ কোড দিয়ে ফর্ম জমা দিন।
+4. পেমেন্ট ইতিহাসে যাচাইয়ের অবস্থা দেখুন। Admin অনুমোদন না করা পর্যন্ত সাবস্ক্রিপশন সক্রিয় হবে না।
+5. এই ব্যবস্থা manual review; এটি কোনো live merchant gateway বা automatic payment verification নয়।
