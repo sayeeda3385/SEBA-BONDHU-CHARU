@@ -1994,3 +1994,13 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 - Multi-Agent Safety Layer চাইলে বাস্তব Provider/Runtime হিসেবে পৃথকভাবে বাস্তবায়ন ও যাচাই।
 - Global Subscription OFF/ON, নতুন Payment Request Reject/Accept, Admin Approval এবং Expiry Extension-এর End-to-End Test।
 - Preview Deploy ও API Health যাচাই; কোনো Production Resource পরিবর্তন নয়।
+
+
+### ৩০.৭ — ২০২৬-১২-১৩ Shared Authentication Rate Limiting
+
+- Login failure counters and lockout timestamps are now stored in PostgreSQL `public.auth_rate_limits`, keyed by a one-way hash rather than a raw phone number. This makes the login lockout state shared across app instances and survives process restarts.
+- Recovery-code, supervised-reset-grant, and reset-status attempts use the same persistent login-failure limiter.
+- Public password-recovery request throttling now persists hashed IP/phone buckets in the same table with a one-hour window.
+- The table is created additively during persistent-store initialization; no existing customer/provider/category rows are rewritten.
+- CI run **49015278898**: TypeScript check, unit tests and production build **PASS**. Preview deploy **dep-dceprvnmo9as73anrfig** is **LIVE** on commit `ea5ab096fd32ac872fe7ec47dd1cafc03c2fb7f1`; the table's presence was confirmed with a read-only Neon catalog query.
+- **Still pending:** distributed booking-slot locking; the booking lock remains process-local. Recovery throttling's real-user browser acceptance test and broader authentication E2E remain pending.
