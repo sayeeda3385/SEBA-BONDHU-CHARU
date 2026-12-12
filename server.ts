@@ -3659,15 +3659,20 @@ export function createApp() {
 
   app.delete('/api/private-notes/:id', async (req: AuthedRequest, res) => {
     if (!requireCreatorOwner(req, res)) return;
-    const db = getDb();
-    if (!Array.isArray(db.privateNotes)) db.privateNotes = [];
-    const index = db.privateNotes.findIndex((item) => item.id === req.params.id && item.ownerUserId === req.authUser!.userId);
-    if (index < 0) return res.status(404).json({ error: 'নোট পাওয়া যায়নি।' });
-    const [removed] = db.privateNotes.splice(index, 1);
-    persistDb();
-    appendAuditLog({ actorId: req.authUser!.userId, actorName: req.authUser!.fullName, actorRole: req.authUser!.role, action: 'PRIVATE_NOTE_DELETED', entity: 'private_note', entityId: removed.id, summary: 'Deleted an owner-private note.' });
-    await flushPersistentStore();
-    res.json({ ok: true });
+    try {
+      const db = getDb();
+      if (!Array.isArray(db.privateNotes)) db.privateNotes = [];
+      const index = db.privateNotes.findIndex((item) => item.id === req.params.id && item.ownerUserId === req.authUser!.userId);
+      if (index < 0) return res.status(404).json({ error: 'নোট পাওয়া যায়নি।' });
+      const [removed] = db.privateNotes.splice(index, 1);
+      persistDb();
+      appendAuditLog({ actorId: req.authUser!.userId, actorName: req.authUser!.fullName, actorRole: req.authUser!.role, action: 'PRIVATE_NOTE_DELETED', entity: 'private_note', entityId: removed.id, summary: 'Deleted an owner-private note.' });
+      await flushPersistentStore();
+      res.json({ ok: true });
+    } catch (error) {
+      console.error('Private note delete failed:', error instanceof Error ? error.message : 'unknown');
+      res.status(503).json({ error: 'ব্যক্তিগত নোট নিরাপদভাবে মুছে ফেলা যায়নি।' });
+    }
   });
 
   return app;
