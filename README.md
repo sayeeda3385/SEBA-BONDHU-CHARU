@@ -2004,3 +2004,13 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 - The table is created additively during persistent-store initialization; no existing customer/provider/category rows are rewritten.
 - CI run **49015278898**: TypeScript check, unit tests and production build **PASS**. Preview deploy **dep-dceprvnmo9as73anrfig** is **LIVE** on commit `ea5ab096fd32ac872fe7ec47dd1cafc03c2fb7f1`; the table's presence was confirmed with a read-only Neon catalog query.
 - **Still pending:** distributed booking-slot locking; the booking lock remains process-local. Recovery throttling's real-user browser acceptance test and broader authentication E2E remain pending.
+
+
+### ৩০.৮ — ২০২৬-১২-১৩ Distributed Booking Slot Reservation
+
+- Booking slot claims are now backed by PostgreSQL table `public.booking_slot_reservations` with a unique hashed slot key. The database unique constraint prevents two Preview app instances from claiming the same provider/date/time/branch slot concurrently.
+- A short five-minute hold is acquired before booking creation; after the booking state has been flushed to PostgreSQL, the hold is confirmed as a durable reservation. Failed requests release the temporary hold.
+- Cancellation and completion release the matching durable reservation only after the booking state has been flushed. Expired temporary holds can be reclaimed.
+- The isolated local/test fallback retains an in-process lock; Preview uses the PostgreSQL shared reservation table.
+- CI run **49020891701**: TypeScript, unit tests and production build **PASS**. Booking reservation implementation is in commit `e45ddbc72a9176d5505a83f383b4eba0d2e8b619`; deployment status must be checked separately before claiming this latest commit is live.
+- **Acceptance work still required:** authenticated browser-level concurrent booking test using two independent clients, and regression test for different shop branches and home/shop collision semantics. Existing JSONB app-state persistence remains a separate concurrency limitation and is not yet replaced by normalized transactional booking records.
