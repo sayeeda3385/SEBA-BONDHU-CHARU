@@ -39,6 +39,7 @@ import {
   type StoredUserRecord,
 } from './seedData';
 import { auditProtectedRecords } from './protectedRecords';
+import type { ManualPaymentRequest } from '../services/payment';
 
 export interface DatabaseState {
   users: StoredUserRecord[];
@@ -59,6 +60,8 @@ export interface DatabaseState {
   recoveryCodes?: Array<{ id: string; userId: string; salt: string; codeHash: string; createdAt: string; usedAt?: string; revokedAt?: string }>;
   systemConfig: SystemConfig;
   creatorSetupClaimed?: boolean;
+  paymentRequests?: ManualPaymentRequest[];
+  subscriptions?: Record<string, { planCode: string; expiresAt: string; updatedAt: string; paymentRequestId: string }>;
   privateNotes?: Array<{ id: string; ownerUserId: string; iv: string; tag: string; ciphertext: string; createdAt: string; updatedAt: string }>;
   sessions: Record<
     string,
