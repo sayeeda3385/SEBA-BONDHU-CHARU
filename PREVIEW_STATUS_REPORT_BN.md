@@ -1,52 +1,61 @@
 # SEBA BONDHU CHARU — Current Preview Status Report
 
-**তারিখ:** ২০২৬-১২-১২  
+**তারিখ:** ২০২৬-১২-১৩  
 **Repository:** https://github.com/sayeeda3385/SEBA-BONDHU-CHARU  
 **Branch:** `preview/verified-foundation`  
-**Render Dashboard:** https://dashboard.render.com/web/srv-dccqns0n74is738g0lsg  
 **Preview URL:** https://seba-bondhu-charu-preview-ncah.onrender.com  
+**Render Dashboard:** https://dashboard.render.com/web/srv-dccqns0n74is738g0lsg  
 **Production:** অপরিবর্তিত
 
-## Deploy Status — LIVE
+## সর্বশেষ Deploy — LIVE
 
-- Render Service ID: `srv-dccqns0n74is738g0lsg`
-- সর্বশেষ documentation commit: `4a843d69d548f05f8110dda5de97203c16312bf4`
-- Deploy ID: `dep-dcea497lk1mc73bmp95g`
-- Deploy status: `live`
-- Runtime log: protected-data gate passed; Neon PostgreSQL state loaded at revision 1808; server started successfully.
+- Commit: `64fceb4b910bd12c44fcecfc6b1b1e616ec66cef`
+- Deploy ID: `dep-dcer9egd9mgs73clrpog`
+- Render status: `live`
+- GitHub Actions: Preview quality checks — **success** (TypeScript, Unit Tests, Production Build)
 
-## Neon Preview Database — Read-only count verification
+## Neon Preview Database — Read-only verification
 
 | Entity | Count |
 |---|---:|
-| Provider profiles | 414 |
-| Categories (total) | 58 |
+| Provider / Shop profiles | 414 |
 | Active categories | 52 |
 | Archived categories | 6 |
+| Total categories | 58 |
 | Users | 19 |
-| Provider candidates | 255 |
-| Audit logs | 550 |
+| app_state revision | 1852 |
 
-**Category target:** 52টি active category পাওয়া গেছে; অতিরিক্ত 6টি archived category। Archived category-তে Provider linkage 0; কোনো Category delete করা হয়নি। 414 Provider profiles বর্তমান DB-তে আছে। পুরোনো 86 profile restore করা হয়নি।
+- All 414 providers have at least one category ID linkage.
+- One duplicate primary-phone group and one provider with missing coordinates remain unresolved until identity/address can be verified.
+- No provider has a 0,0 coordinate.
+- No provider/customer/category data was changed in this audit. The previous 86 profiles were not restored.
 
-## Source-code findings
+## Latest code and deployment changes
 
-- No-OTP mobile/password auth, password hashing, duplicate phone checks এবং secure session code রয়েছে।
-- Neon PostgreSQL JSONB state load/write implementation রয়েছে; এটি এখনো normalized relational schema নয়।
-- local JSON file fallback code-এ আছে; production-like Preview-তে fallback behavior ও data-safety tests বাকি।
-- Login rate-limit in-memory; shared multi-instance protection প্রয়োজন।
-- Booking slot lock in-process; multi-instance coordination প্রমাণিত নয়।
-- GPS missing coordinate-এ centroid fallback না দেওয়ার path রয়েছে।
+1. Shared PostgreSQL login/recovery rate limiting is implemented and previously deployed.
+2. Booking reservation claims now use PostgreSQL advisory locks and compare provider/date/time/service mode/branch under the domain conflict rules.
+3. Home-vs-Shop and branchless-vs-explicit-Shop collisions are blocked; distinct explicit Shop branches can book independently.
+4. Local/test fallback follows the same collision semantics.
+5. Regression tests added; latest GitHub CI passed and latest Preview deploy is live.
+6. Neon reservation table has resource columns: provider_id, scheduled_date, scheduled_time, service_mode, branch_id.
 
-## এখনও বাকি / পূর্ণভাবে যাচাই হয়নি
+## Remaining work / acceptance blockers
 
-1. 414 provider profile-এর phone/category/location/reference integrity audit.
-2. Normalized PostgreSQL tables, migrations, transactional workflows ও concurrency safety.
-3. Full Creator/Admin/Provider/Customer role-based CRUD ও ownership tests.
-4. Booking/Quotation lifecycle, server-side private PDF, revision history, in-app inbox ও delivery tests.
-5. Profile photo/media private storage, upload validation এবং access control.
-6. GPS-on/GPS-off location acceptance, road distance এবং nearby performance tests.
-7. Independent encrypted backup copy ও isolated restore drill.
-8. Full automated lint/unit/API/integration/E2E tests এবং real Preview device verification.
+1. Run a real authenticated two-client concurrent booking test against Preview.
+2. Complete full Creator/Admin/Provider/Customer browser E2E and role/ownership CRUD acceptance tests.
+3. Finish GPS-on/GPS-off location, road-distance and nearby-search performance acceptance on real devices.
+4. Complete private quotation PDF, media upload/storage, notification inbox/delivery and RBAC acceptance.
+5. Normalized relational schema with safe backfill/dual-write/rollback is not implemented; app state remains JSONB and has separate write-concurrency limitations.
+6. Encrypted 3-2-1 backup/restore is **NOT READY**: Free Render service has no persistent disk; backup local/offsite endpoint/token and RSA keypair are absent. No paid resource or invented secret was added.
+7. Live bKash/Nagad/Rocket gateway remains unavailable without official merchant credentials/provider approval. Current payment flow is manual request + Admin review.
+8. Official plan catalog, pricing, duration and entitlement matrix require Creator confirmation.
+9. AI fallback failure/timeout/invalid-response/budget-exhaustion acceptance tests remain pending.
 
-**Completion status: Verification in Progress.** README/Docs deployment LIVE; এটি সম্পূর্ণ Master Requirements completion নয়।
+## Free-only / change-control rules
+
+- No paid agent, paid API, paid storage or paid infrastructure has been used or authorized.
+- Only `preview/verified-foundation` was changed. Do not alter `main`, Production or PRINT CHARU.
+- No unverified GPS coordinates, duplicate phone identity or missing profile details were guessed or edited.
+- 86 old profiles remain intentionally unrestored.
+
+**Overall:** latest code/CI/deploy = PASS for the changes listed above; complete Master Requirements acceptance = **IN PROGRESS**, not complete.
