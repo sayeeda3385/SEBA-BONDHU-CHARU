@@ -59,6 +59,26 @@ export function UserPanel({
   const [loadingList, setLoadingList] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const [subscriptionInfo, setSubscriptionInfo] = useState<{
+    subscription: { planCode: string; expiresAt: string } | null;
+    active: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!currentUser) {
+      setSubscriptionInfo(null);
+      return undefined;
+    }
+    api.getMySubscription()
+      .then(({ subscription, active }) => {
+        if (!cancelled) setSubscriptionInfo({ subscription, active });
+      })
+      .catch(() => {
+        if (!cancelled) setSubscriptionInfo(null);
+      });
+    return () => { cancelled = true; };
+  }, [currentUser?.id]);
 
   // Add / Edit Provider/Institution Form State
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -434,7 +454,7 @@ export function UserPanel({
         </div>
 
         {/* Summary KPI Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
           <div className="bg-[#081D16] border border-[#1B4636] rounded-xl p-3.5">
             <div className="text-xs text-[#8BB3A3]">আমার যুক্ত করা তথ্য</div>
             <div className="text-xl font-extrabold text-[#F1F7F4] mt-0.5 font-mono-tabular">
@@ -460,6 +480,23 @@ export function UserPanel({
                 ? 'অ্যাডমিন সক্রিয়'
                 : 'সাধারণ ব্যবহারকারী'}
             </div>
+          </div>
+          <div className="bg-[#081D16] border border-[#1B4636] rounded-xl p-3.5">
+            <div className="text-xs text-[#8BB3A3]">সাবস্ক্রিপশন</div>
+            <div className={`text-sm font-bold mt-1.5 ${
+              subscriptionInfo?.subscription && subscriptionInfo.active ? 'text-[#6EE7B7]' : 'text-[#E6F2EC]'
+            }`}>
+              {subscriptionInfo === null
+                ? 'লোড হচ্ছে…'
+                : subscriptionInfo.subscription
+                  ? subscriptionInfo.active ? 'সক্রিয়' : 'মেয়াদ শেষ'
+                  : 'ফ্রি / নেই'}
+            </div>
+            {subscriptionInfo?.subscription && (
+              <div className="mt-1 text-[10px] text-[#8BB3A3]">
+                {subscriptionInfo.subscription.planCode} · {new Date(subscriptionInfo.subscription.expiresAt).toLocaleDateString('bn-BD')}
+              </div>
+            )}
           </div>
         </div>
       </div>
