@@ -719,5 +719,5 @@ export const api = {
   reviewManualPayment: (id: string, body: { decision: 'approved'|'rejected'; durationDays?: number; reviewNote?: string }) =>
     requestJson<{ item: { id: string; status: string }; subscription?: { planCode: string; expiresAt: string } | null }>(`/api/payments/manual/${encodeURIComponent(id)}/review`, { method: 'POST', body: JSON.stringify(body) }),
   getMySubscription: () =>
-    requestJson<{ subscription: { planCode: string; expiresAt: string } | null; active: boolean }>('/api/subscription/me'),
+    requestJson<{ subscription: { planCode: string; expiresAt: string } | null; active: boolean; subscriptionEnabled: boolean }>('/api/subscription/me'),
 };
