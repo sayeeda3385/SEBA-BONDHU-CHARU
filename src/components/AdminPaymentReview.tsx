@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, RefreshCw, XCircle } from 'lucide-react';
 import { api } from '../lib/api';
+import type { SubscriptionPlan } from '../lib/types';
 
 type Payment = {
   id: string; userId: string; method: 'bkash'|'nagad'|'rocket'; senderNumber: string;
@@ -12,6 +13,7 @@ const methodLabel: Record<Payment['method'], string> = { bkash: 'বিকাশ
 
 export function AdminPaymentReview() {
   const [items, setItems] = useState<Payment[]>([]);
+  const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [duration, setDuration] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState('');
@@ -24,7 +26,7 @@ export function AdminPaymentReview() {
     catch (e) { setError(e instanceof Error ? e.message : 'পেমেন্ট তালিকা লোড হয়নি।'); }
   }, []);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { void refresh(); void api.getSubscriptionPlans().then(r=>setPlans(r.items)).catch(()=>setPlans([])); }, [refresh]);
 
   async function review(item: Payment, decision: 'approved'|'rejected') {
     if (decision === 'approved' && (!Number.isInteger(Number(duration[item.id] || 30)) || Number(duration[item.id] || 30) < 1)) {
@@ -34,7 +36,7 @@ export function AdminPaymentReview() {
     try {
       await api.reviewManualPayment(item.id, {
         decision,
-        ...(decision === 'approved' ? { durationDays: Number(duration[item.id] || 30) } : {}),
+        ...(decision === 'approved' ? { durationDays: Number(duration[item.id] || plans.find(p=>p.code===item.planCode)?.durationDays || 30) } : {}),
         reviewNote: notes[item.id] || '',
       });
       setNotice(decision === 'approved' ? 'পেমেন্ট অনুমোদিত এবং সাবস্ক্রিপশন মেয়াদ যুক্ত হয়েছে।' : 'পেমেন্ট বাতিল করা হয়েছে।');
@@ -59,7 +61,7 @@ export function AdminPaymentReview() {
         </div>
         {item.status === 'pending' && <div className="space-y-2">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <label className="text-xs text-[#BBD6CB]">অনুমোদিত মেয়াদ (দিন)<input type="number" min="1" max="3660" value={duration[item.id] ?? '30'} onChange={e => setDuration(v => ({...v,[item.id]:e.target.value}))} className="mt-1 w-full rounded-lg bg-[#061812] border border-[#39765D] p-2 text-white"/></label>
+            <label className="text-xs text-[#BBD6CB]">অনুমোদিত মেয়াদ (দিন)<input type="number" min="1" max="3660" value={duration[item.id] ?? String(plans.find(p=>p.code===item.planCode)?.durationDays || 30)} onChange={e => setDuration(v => ({...v,[item.id]:e.target.value}))} className="mt-1 w-full rounded-lg bg-[#061812] border border-[#39765D] p-2 text-white"/></label>
             <label className="text-xs text-[#BBD6CB]">যাচাই নোট<input value={notes[item.id] || ''} onChange={e => setNotes(v => ({...v,[item.id]:e.target.value}))} placeholder="ঐচ্ছিক" className="mt-1 w-full rounded-lg bg-[#061812] border border-[#39765D] p-2 text-white"/></label>
           </div>
           <div className="flex flex-wrap gap-2">
