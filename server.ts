@@ -3611,7 +3611,7 @@ export function createApp() {
     }
   });
 
-  app.post('/api/private-notes', (req: AuthedRequest, res) => {
+  app.post('/api/private-notes', async (req: AuthedRequest, res) => {
     if (!requireCreatorOwner(req, res)) return;
     try {
       const title = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 180) : '';
@@ -3625,6 +3625,7 @@ export function createApp() {
       db.privateNotes.push(note);
       persistDb();
       appendAuditLog({ actorId: req.authUser!.userId, actorName: req.authUser!.fullName, actorRole: req.authUser!.role, action: 'PRIVATE_NOTE_CREATED', entity: 'private_note', entityId: note.id, summary: 'Created an owner-private note.' });
+      await flushPersistentStore();
       res.status(201).json({ item: { id: note.id, title, content, createdAt: now, updatedAt: now } });
     } catch (error) {
       console.error('Private note save failed:', error instanceof Error ? error.message : 'unknown');
@@ -3632,7 +3633,7 @@ export function createApp() {
     }
   });
 
-  app.put('/api/private-notes/:id', (req: AuthedRequest, res) => {
+  app.put('/api/private-notes/:id', async (req: AuthedRequest, res) => {
     if (!requireCreatorOwner(req, res)) return;
     try {
       const db = getDb();
@@ -3648,6 +3649,7 @@ export function createApp() {
       note.updatedAt = new Date().toISOString();
       persistDb();
       appendAuditLog({ actorId: req.authUser!.userId, actorName: req.authUser!.fullName, actorRole: req.authUser!.role, action: 'PRIVATE_NOTE_UPDATED', entity: 'private_note', entityId: note.id, summary: 'Updated an owner-private note.' });
+      await flushPersistentStore();
       res.json({ item: { id: note.id, title, content, createdAt: note.createdAt, updatedAt: note.updatedAt } });
     } catch (error) {
       console.error('Private note update failed:', error instanceof Error ? error.message : 'unknown');
@@ -3655,7 +3657,7 @@ export function createApp() {
     }
   });
 
-  app.delete('/api/private-notes/:id', (req: AuthedRequest, res) => {
+  app.delete('/api/private-notes/:id', async (req: AuthedRequest, res) => {
     if (!requireCreatorOwner(req, res)) return;
     const db = getDb();
     if (!Array.isArray(db.privateNotes)) db.privateNotes = [];
@@ -3664,6 +3666,7 @@ export function createApp() {
     const [removed] = db.privateNotes.splice(index, 1);
     persistDb();
     appendAuditLog({ actorId: req.authUser!.userId, actorName: req.authUser!.fullName, actorRole: req.authUser!.role, action: 'PRIVATE_NOTE_DELETED', entity: 'private_note', entityId: removed.id, summary: 'Deleted an owner-private note.' });
+    await flushPersistentStore();
     res.json({ ok: true });
   });
 
