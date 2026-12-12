@@ -152,3 +152,13 @@
 - Commit: `ea5ab096fd32ac872fe7ec47dd1cafc03c2fb7f1`; CI run `49015278898`: TypeScript, unit tests and production build PASS.
 - Render Preview deploy `dep-dceprvnmo9as73anrfig`: LIVE. Neon read-only catalog query confirmed `public.auth_rate_limits` exists (0 rows at verification time).
 - Remaining: distributed booking-slot lock is still process-local; full browser-level authentication and recovery E2E remain pending.
+
+
+## ২০২৬-১২-১৩ — Distributed Booking Slot Reservation
+
+- PostgreSQL-এ `public.booking_slot_reservations` টেবিল এবং unique hashed slot key যুক্ত হয়েছে; একই provider/date/time/branch slot একাধিক Preview instance থেকে একসঙ্গে claim করা যাবে না।
+- Booking save করার আগে ৫ মিনিটের temporary hold; PostgreSQL app-state flush সফল হলে durable reservation; ব্যর্থ request-এ temporary hold release।
+- Booking Cancelled বা Completed হলে app-state flush-এর পর সংশ্লিষ্ট reservation release হয়।
+- Isolated test/local mode-এ in-process fallback lock রাখা হয়েছে; Preview shared PostgreSQL lock ব্যবহার করে।
+- Commit `e45ddbc72a9176d5505a83f383b4eba0d2e8b619`; CI `49020891701`: TypeScript, Unit Tests ও Production Build PASS.
+- দুইটি পৃথক authenticated client দিয়ে live concurrent booking acceptance test এখনো বাকি। Shop branch ভিন্ন হলে slot isolation এবং home/shop collision regression-ও যাচাই করতে হবে। JSONB app-state write concurrency এখনও আলাদা unresolved limitation।
