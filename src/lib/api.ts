@@ -19,6 +19,7 @@ import type {
   ServiceItem,
   ServiceLocationType,
   SystemConfig,
+  SubscriptionPlan,
   UserAccount,
 } from './types';
 
@@ -710,6 +711,9 @@ export const api = {
     requestJson<{ ok: boolean; deletedId: string }>(`/api/notices/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     }),
+
+  // Subscription plans (public active list; admin edits through system settings)
+  getSubscriptionPlans: () => requestJson<{ items: SubscriptionPlan[] }>('/api/subscription/plans'),
 
   // Manual subscription payments
   getManualPayments: () =>
