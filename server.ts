@@ -3387,8 +3387,9 @@ export function createApp() {
 
   app.post('/api/admin/settings', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
-    const { aiEnabled, contactSharingPolicy, cancellationPolicyNote } = req.body || {};
+    const { aiEnabled, subscriptionEnabled, contactSharingPolicy, cancellationPolicyNote } = req.body || {};
     if (typeof aiEnabled === 'boolean') db.systemConfig.aiEnabled = aiEnabled;
+    if (typeof subscriptionEnabled === 'boolean') db.systemConfig.subscriptionEnabled = subscriptionEnabled;
     if (
       contactSharingPolicy === 'after_acceptance' ||
       contactSharingPolicy === 'always_masked' ||
@@ -3406,7 +3407,7 @@ export function createApp() {
       action: 'SYSTEM_CONFIG_UPDATED',
       entity: 'system_config',
       entityId: 'global',
-      summary: `Updated system settings (aiEnabled=${db.systemConfig.aiEnabled})`,
+      summary: `Updated system settings (aiEnabled=${db.systemConfig.aiEnabled}, subscriptionEnabled=${db.systemConfig.subscriptionEnabled !== false})`,
     });
     await flushPersistentStore();
     res.json({ systemConfig: db.systemConfig });
@@ -3684,6 +3685,9 @@ export function createApp() {
   app.post('/api/payments/manual', requireAuth, async (req: AuthedRequest, res) => {
     try {
       const db = getDb();
+      if (db.systemConfig.subscriptionEnabled === false) {
+        return res.status(503).json({ error: 'সাবস্ক্রিপশন ও নতুন পেমেন্ট অনুরোধ বর্তমানে অ্যাডমিন দ্বারা সাময়িকভাবে বন্ধ রাখা হয়েছে।' });
+      }
       if (!Array.isArray(db.paymentRequests)) db.paymentRequests = [];
       const request = createManualPaymentRequest({
         userId: req.authUser!.userId,
@@ -3743,8 +3747,13 @@ export function createApp() {
   });
 
   app.get('/api/subscription/me', requireAuth, (req: AuthedRequest, res) => {
-    const subscription = getDb().subscriptions?.[req.authUser!.userId] || null;
-    res.json({ subscription, active: Boolean(subscription && new Date(subscription.expiresAt).getTime() > Date.now()) });
+    const db = getDb();
+    const subscription = db.subscriptions?.[req.authUser!.userId] || null;
+    res.json({
+      subscription,
+      active: Boolean(subscription && new Date(subscription.expiresAt).getTime() > Date.now()),
+      subscriptionEnabled: db.systemConfig.subscriptionEnabled !== false,
+    });
   });
 
   // ---------------------------------------------------------------------------
