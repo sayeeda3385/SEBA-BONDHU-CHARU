@@ -1671,6 +1671,7 @@ export const SEED_AUDIT_LOGS: AuditLogEntry[] = [
 
 export const DEFAULT_SYSTEM_CONFIG: SystemConfig = {
   aiEnabled: true,
+  subscriptionEnabled: true,
   aiDailyBudgetTokens: 250000,
   aiTokensUsedToday: 0,
   contactSharingPolicy: 'after_acceptance',
