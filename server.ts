@@ -1843,7 +1843,7 @@ export function createApp() {
     res.json({ booking });
   });
 
-  app.post('/api/bookings/:id/status', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/bookings/:id/status', requireAuth, async (req: AuthedRequest, res) => {
     const auth = req.authUser!;
     const { status, note, expectedVersion } = req.body || {};
     const nextStatus = status as BookingStatus;
