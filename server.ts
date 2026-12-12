@@ -41,6 +41,7 @@ import { createManualPaymentRequest, reviewManualPayment, calculateSubscriptionE
 import { createEncryptedBackup } from './src/backup-system';
 import { isProtectedProviderId } from './src/server/protectedRecords';
 import {
+  allowRecoveryRequest,
   appendAuditLog,
   checkLoginRateLimit,
   clearLoginFailures,
