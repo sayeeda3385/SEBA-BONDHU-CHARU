@@ -8,7 +8,7 @@ async function body(req){let n=0,parts=[];for await(const p of req){n+=p.length;
 function validPath(p){if(typeof p!=='string'||p.length>240||p.startsWith('/')||p.includes('..')||p.includes('\\\\'))return false;const parts=p.split('/');if(parts.some(part=>part==='.git'||part==='.env'||part.startsWith('.env.')))return false;if(p.startsWith('.github/workflows/'))return false;return true;}
 async function gh(url,token,opts={}){return fetch(url,{...opts,headers:{accept:'application/vnd.github+json',authorization:'Bearer '+token,'x-github-api-version':'2022-11-28','user-agent':'seba-bondhu-preview-bridge',...(opts.headers||{})}});}
 http.createServer(async(req,res)=>{
- if(req.method==='GET'&&req.url==='/health')return reply(res,200,{ok:true,branch:BRANCH});
+ if(req.method==='GET'){const pathname=new URL(req.url,'http://localhost').pathname;return reply(res,200,{ok:true,service:'seba-bondhu-github-preview-bridge',branch:BRANCH,path:pathname});}
  if(req.method!=='POST'||req.url!=='/api/github/write')return reply(res,404,{error:'Not found'});
  const secret=process.env.CHARU_SHARED_SECRET,token=process.env.GITHUB_TOKEN;
  if(!secret||secret.length<32||!token)return reply(res,503,{error:'Bridge secrets are not configured'});
