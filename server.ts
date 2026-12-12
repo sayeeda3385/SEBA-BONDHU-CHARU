@@ -64,21 +64,6 @@ type RoutingPoint = { lat: number; lng: number };
 const roadDistanceCache = new Map<string, number | null>();
 let lastRoutingRequestAt = 0;
 let routingQueue: Promise<void> = Promise.resolve();
-const recoveryRequestAttempts = new Map<string, number[]>();
-
-function allowRecoveryRequest(ip: string, phone: string): boolean {
-  const now = Date.now();
-  const keys = [`ip:${ip}`, `phone:${phone}`];
-  const recentByKey = keys.map((key) => (recoveryRequestAttempts.get(key) || []).filter((time) => now - time < 60 * 60 * 1000));
-  if (recentByKey.some((recent) => recent.length >= 5)) return false;
-  keys.forEach((key, index) => recoveryRequestAttempts.set(key, [...recentByKey[index], now]));
-  if (recoveryRequestAttempts.size > 5000) {
-    for (const [key, times] of recoveryRequestAttempts) {
-      if (!times.some((time) => now - time < 60 * 60 * 1000)) recoveryRequestAttempts.delete(key);
-    }
-  }
-  return true;
-}
 
 const bookingSlotLocks = new Map<string, Promise<void>>();
 
@@ -544,7 +529,7 @@ export function createApp() {
       return res.status(400).json({ error: 'পাসওয়ার্ড প্রদান করুন।' });
     }
 
-    const rate = checkLoginRateLimit(phoneRes.normalized);
+    const rate = await checkLoginRateLimit(phoneRes.normalized);
     if (!rate.allowed) {
       return res.status(429).json({
         error: `অতিরিক্ত ভুল প্রচেষ্টার কারণে ${rate.retryAfterSec} সেকেন্ড পর আবার চেষ্টা করুন।`,
@@ -554,7 +539,7 @@ export function createApp() {
     const db = getDb();
     const user = db.users.find((u) => u.phoneNormalized === phoneRes.normalized);
     if (!user || !verifyPassword(password, user.passwordHash)) {
-      recordLoginFailure(phoneRes.normalized);
+      await recordLoginFailure(phoneRes.normalized);
       return res.status(401).json({ error: 'মোবাইল নম্বর বা পাসওয়ার্ড সঠিক নয়।' });
     }
 
@@ -562,7 +547,7 @@ export function createApp() {
       return res.status(403).json({ error: 'এই অ্যাকাউন্টটি সাময়িকভাবে স্থগিত রয়েছে। অ্যাডমিনের সাথে যোগাযোগ করুন।' });
     }
 
-    clearLoginFailures(phoneRes.normalized);
+    await clearLoginFailures(phoneRes.normalized);
     appendAuditLog({ actorId: user.id, actorName: user.fullName, actorRole: user.role, action: 'AUTH_LOGIN_SUCCESS', entity: 'session', entityId: user.id, summary: `Successful login for ${user.fullName} (${user.role})` });
     const tokens = await createSessionForUser(user.id, user.role);
     setRefreshCookie(res, tokens);
@@ -914,13 +899,13 @@ export function createApp() {
   });
 
   // Human-assisted recovery request. Public response is deliberately generic.
-  app.post('/api/auth/password-reset/request', (req, res) => {
+  app.post('/api/auth/password-reset/request', async (req, res) => {
     const { phone, reason } = req.body || {};
     const phoneRes = normalizeBdPhone(String(phone || ''));
     if (!phoneRes.valid || !phoneRes.normalized) {
       return res.status(400).json({ error: phoneRes.error });
     }
-    if (!allowRecoveryRequest(req.ip || 'unknown', phoneRes.normalized)) {
+    if (!(await allowRecoveryRequest(req.ip || 'unknown', phoneRes.normalized))) {
       return res.status(429).json({ error: 'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
     }
     const db = getDb();
@@ -961,23 +946,23 @@ export function createApp() {
     });
   });
 
-  app.post('/api/auth/password-reset/status', (req, res) => {
+  app.post('/api/auth/password-reset/status', async (req, res) => {
     const trackingToken = typeof req.body?.trackingToken === 'string' ? req.body.trackingToken.trim() : '';
     if (trackingToken.length < 32 || trackingToken.length > 256) {
       return res.status(400).json({ error: 'Status Tracking Token সঠিক নয়।' });
     }
     const tokenKey = hashToken(trackingToken);
-    const rate = checkLoginRateLimit(tokenKey);
+    const rate = await checkLoginRateLimit(tokenKey);
     if (!rate.allowed) return res.status(429).json({ error: 'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
     const db = getDb();
     const request = db.passwordResetRequests.find((item) =>
       item.trackingTokenSalt && item.trackingTokenHash === hashToken(item.trackingTokenSalt + trackingToken)
     );
     if (!request) {
-      recordLoginFailure(tokenKey);
+      await recordLoginFailure(tokenKey);
       return res.status(404).json({ error: 'অনুরোধ পাওয়া যায়নি অথবা Tracking Token সঠিক নয়।' });
     }
-    clearLoginFailures(tokenKey);
+    await clearLoginFailures(tokenKey);
     const status = request.status === 'approved' && request.grantExpiresAt && new Date(request.grantExpiresAt).getTime() <= Date.now()
       ? 'expired'
       : request.status;
