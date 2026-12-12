@@ -1669,9 +1669,16 @@ export const SEED_AUDIT_LOGS: AuditLogEntry[] = [
   },
 ];
 
+export const DEFAULT_SUBSCRIPTION_PLANS: import('../lib/types').SubscriptionPlan[] = [
+  { code: 'FREE_30D', nameBn: 'ফ্রি', nameEn: 'Free', descriptionBn: 'প্রাথমিক সেবা ব্যবহারের জন্য।', priceBdt: 0, durationDays: 30, features: ['মৌলিক সেবা অনুসন্ধান', 'সাধারণ প্রোফাইল ব্যবহার'], active: true, popular: false, priceIsEstimate: true },
+  { code: 'PREMIUM_30D', nameBn: 'প্রিমিয়াম', nameEn: 'Premium', descriptionBn: 'অতিরিক্ত সুবিধা ও উন্নত সহায়তার জন্য।', priceBdt: 499, durationDays: 30, features: ['উন্নত AI সহায়তা', 'অগ্রাধিকার সাপোর্ট', 'বর্ধিত ব্যবহার সুবিধা'], active: true, popular: true, priceIsEstimate: true },
+  { code: 'ENTERPRISE_30D', nameBn: 'এন্টারপ্রাইজ', nameEn: 'Enterprise', descriptionBn: 'প্রতিষ্ঠান ও বড় টিমের জন্য।', priceBdt: 1999, durationDays: 30, features: ['প্রতিষ্ঠানভিত্তিক সুবিধা', 'একাধিক কর্মী ব্যবস্থাপনা', 'অগ্রাধিকার সহায়তা'], active: true, popular: false, priceIsEstimate: true },
+];
+
 export const DEFAULT_SYSTEM_CONFIG: SystemConfig = {
   aiEnabled: true,
   subscriptionEnabled: true,
+  subscriptionPlans: structuredClone(DEFAULT_SUBSCRIPTION_PLANS),
   aiDailyBudgetTokens: 250000,
   aiTokensUsedToday: 0,
   contactSharingPolicy: 'after_acceptance',
