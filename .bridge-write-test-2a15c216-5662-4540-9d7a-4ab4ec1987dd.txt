@@ -1,0 +1,1 @@
+Temporary bridge write test; safe to delete.
