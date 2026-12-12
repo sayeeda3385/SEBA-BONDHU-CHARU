@@ -1,5 +1,6 @@
 import {
   Bookmark,
+  CreditCard,
   Building2,
   Edit3,
   KeyRound,
@@ -24,6 +25,7 @@ import { AddressHierarchySelect } from './AddressHierarchySelect';
 import { PhonebookContactButton } from './PhonebookContactButton';
 import { ProviderWorkspace } from './ProviderWorkspace';
 import { ProfileImagePicker } from './ProfileImagePicker';
+import { PaymentWorkspace } from './PaymentWorkspace';
 
 interface UserPanelProps {
   currentUser: UserAccount | null;
@@ -35,10 +37,10 @@ interface UserPanelProps {
   onCatalogUpdated: () => void;
   onSelectProvider: (provider: ProviderProfile) => void;
   onOpenAuth: (initialMode?: 'login' | 'register' | 'creator' | 'recovery') => void;
-  initialSubTab?: 'contributions' | 'profile' | 'saved' | 'provider_settings';
+  initialSubTab?: 'contributions' | 'profile' | 'saved' | 'provider_settings' | 'payments';
 }
 
-type UserPanelTab = 'contributions' | 'profile' | 'saved' | 'provider_settings';
+type UserPanelTab = 'contributions' | 'profile' | 'saved' | 'provider_settings' | 'payments';
 
 export function UserPanel({
   currentUser,
@@ -396,6 +398,15 @@ export function UserPanel({
               }`}
             >
               প্রোফাইল ও পাসওয়ার্ড
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab('payments')}
+              className={`px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap ${
+                subTab === 'payments' ? 'bg-[#9A3D12] text-white' : 'text-[#9CC0B1] hover:text-white'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1"><CreditCard className="h-3.5 w-3.5"/> পেমেন্ট</span>
             </button>
             <button
               type="button"
@@ -1011,6 +1022,9 @@ export function UserPanel({
           )}
         </div>
       )}
+
+      {/* TAB 4: Customer payment and subscription */}
+      {subTab === 'payments' && <PaymentWorkspace />}
 
       {/* TAB 4: Provider Self Settings */}
       {subTab === 'provider_settings' && isProviderAccount && (
