@@ -137,6 +137,15 @@ test('hasBookingSlotConflict blocks duplicate active provider slots but allows c
   assert.equal(hasBookingSlotConflict([
     { ...existing, serviceMode: 'shop', selectedBranchId: 'branch-a' },
   ], { ...candidate, serviceMode: 'shop', selectedBranchId: 'branch-b' }), false);
+  assert.equal(hasBookingSlotConflict([
+    { ...existing, serviceMode: 'home' },
+  ], { ...candidate, serviceMode: 'shop', selectedBranchId: 'branch-a' }), true);
+  assert.equal(hasBookingSlotConflict([
+    { ...existing, serviceMode: 'shop', selectedBranchId: undefined },
+  ], { ...candidate, serviceMode: 'shop', selectedBranchId: 'branch-a' }), true);
+  assert.equal(hasBookingSlotConflict([
+    { ...existing, serviceMode: 'shop', selectedBranchId: 'branch-a' },
+  ], { ...candidate, serviceMode: 'shop', selectedBranchId: undefined }), true);
 });
 
 test('isBookingVersionCurrent rejects stale or missing booking versions and supports legacy version 1', () => {
