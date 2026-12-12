@@ -20,12 +20,14 @@
 | Entity | Count |
 |---|---:|
 | Provider profiles | 414 |
-| Categories | 58 |
+| Categories (total) | 58 |
+| Active categories | 52 |
+| Archived categories | 6 |
 | Users | 19 |
 | Provider candidates | 255 |
 | Audit logs | 550 |
 
-**Target discrepancy:** target categories 52, current database categories 58. Category delete/merge করা হয়নি; linkage audit প্রয়োজন। 414 Provider profiles বর্তমান DB-তে আছে। পুরোনো 86 profile restore করা হয়নি।
+**Category target:** 52টি active category পাওয়া গেছে; অতিরিক্ত 6টি archived category। Archived category-তে Provider linkage 0; কোনো Category delete করা হয়নি। 414 Provider profiles বর্তমান DB-তে আছে। পুরোনো 86 profile restore করা হয়নি।
 
 ## Source-code findings
 
@@ -38,14 +40,13 @@
 
 ## এখনও বাকি / পূর্ণভাবে যাচাই হয়নি
 
-1. 58 categories-এর মধ্যে 52 canonical category mapping ও duplicate/reference reconciliation.
-2. 414 provider profile-এর phone/category/location/reference integrity audit.
-3. Normalized PostgreSQL tables, migrations, transactional workflows ও concurrency safety.
-4. Full Creator/Admin/Provider/Customer role-based CRUD ও ownership tests.
-5. Booking/Quotation lifecycle, server-side private PDF, revision history, in-app inbox ও delivery tests.
-6. Profile photo/media private storage, upload validation এবং access control.
-7. GPS-on/GPS-off location acceptance, road distance এবং nearby performance tests.
-8. Independent encrypted backup copy ও isolated restore drill.
-9. Full automated lint/unit/API/integration/E2E tests এবং real Preview device verification.
+1. 414 provider profile-এর phone/category/location/reference integrity audit.
+2. Normalized PostgreSQL tables, migrations, transactional workflows ও concurrency safety.
+3. Full Creator/Admin/Provider/Customer role-based CRUD ও ownership tests.
+4. Booking/Quotation lifecycle, server-side private PDF, revision history, in-app inbox ও delivery tests.
+5. Profile photo/media private storage, upload validation এবং access control.
+6. GPS-on/GPS-off location acceptance, road distance এবং nearby performance tests.
+7. Independent encrypted backup copy ও isolated restore drill.
+8. Full automated lint/unit/API/integration/E2E tests এবং real Preview device verification.
 
 **Completion status: Verification in Progress.** README/Docs deployment LIVE; এটি সম্পূর্ণ Master Requirements completion নয়।
