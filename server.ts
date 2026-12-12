@@ -36,6 +36,7 @@ import type {
   UserRole,
 } from './src/lib/types';
 import { runGroundedAiAssistant } from './src/server/gemini';
+import { DEFAULT_SUBSCRIPTION_PLANS } from './src/server/seedData';
 import { createManualPaymentRequest, reviewManualPayment, calculateSubscriptionExpiry, type ManualPaymentRequest } from './src/services/payment';
 import { createEncryptedBackup } from './src/backup-system';
 import { isProtectedProviderId } from './src/server/protectedRecords';
@@ -3387,9 +3388,25 @@ export function createApp() {
 
   app.post('/api/admin/settings', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
-    const { aiEnabled, subscriptionEnabled, contactSharingPolicy, cancellationPolicyNote } = req.body || {};
+    const { aiEnabled, subscriptionEnabled, subscriptionPlans, contactSharingPolicy, cancellationPolicyNote } = req.body || {};
     if (typeof aiEnabled === 'boolean') db.systemConfig.aiEnabled = aiEnabled;
     if (typeof subscriptionEnabled === 'boolean') db.systemConfig.subscriptionEnabled = subscriptionEnabled;
+    if (Array.isArray(subscriptionPlans)) {
+      if (subscriptionPlans.length > 20) return res.status(400).json({ error: 'সর্বোচ্চ ২০টি সাবস্ক্রিপশন প্যাকেজ রাখা যাবে।' });
+      const seenCodes = new Set<string>();
+      const normalizedPlans: import('./src/lib/types').SubscriptionPlan[] = [];
+      for (const raw of subscriptionPlans) {
+        const code = typeof raw?.code === 'string' ? raw.code.trim().toUpperCase() : '';
+        const nameBn = typeof raw?.nameBn === 'string' ? raw.nameBn.trim() : '';
+        const nameEn = typeof raw?.nameEn === 'string' ? raw.nameEn.trim() : '';
+        const priceBdt = Number(raw?.priceBdt), durationDays = Number(raw?.durationDays);
+        if (!/^[A-Z0-9_-]{2,32}$/.test(code) || seenCodes.has(code) || !nameBn || !nameEn || !Number.isSafeInteger(priceBdt) || priceBdt < 0 || priceBdt > 10000000 || !Number.isInteger(durationDays) || durationDays < 1 || durationDays > 3660 || !Array.isArray(raw?.features) || raw.features.length > 20) return res.status(400).json({ error: 'প্যাকেজের কোড, নাম, মূল্য, মেয়াদ অথবা সুবিধার তথ্য সঠিক নয়।' });
+        seenCodes.add(code);
+        normalizedPlans.push({ code, nameBn: nameBn.slice(0,80), nameEn: nameEn.slice(0,80), descriptionBn: String(raw.descriptionBn || '').slice(0,300), priceBdt, durationDays, features: raw.features.filter((v: unknown): v is string => typeof v === 'string' && v.trim()).map((v: string) => v.trim().slice(0,160)), active: raw.active !== false, popular: Boolean(raw.popular), priceIsEstimate: raw.priceIsEstimate !== false });
+      }
+      if (normalizedPlans.filter((p) => p.active && p.popular).length > 1) return res.status(400).json({ error: 'একটির বেশি প্যাকেজকে জনপ্রিয় হিসেবে নির্বাচন করা যাবে না।' });
+      db.systemConfig.subscriptionPlans = normalizedPlans;
+    }
     if (
       contactSharingPolicy === 'after_acceptance' ||
       contactSharingPolicy === 'always_masked' ||
@@ -3682,6 +3699,13 @@ export function createApp() {
   // ---------------------------------------------------------------------------
   // MANUAL SUBSCRIPTION PAYMENT — no automatic gateway / no OTP
   // ---------------------------------------------------------------------------
+  app.get('/api/subscription/plans', (_req, res) => {
+    const db = getDb();
+    const plans = Array.isArray(db.systemConfig.subscriptionPlans) ? db.systemConfig.subscriptionPlans : DEFAULT_SUBSCRIPTION_PLANS;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ items: plans.filter((plan) => plan.active) });
+  });
+
   app.post('/api/payments/manual', requireAuth, async (req: AuthedRequest, res) => {
     try {
       const db = getDb();
@@ -3689,6 +3713,10 @@ export function createApp() {
         return res.status(503).json({ error: 'সাবস্ক্রিপশন ও নতুন পেমেন্ট অনুরোধ বর্তমানে অ্যাডমিন দ্বারা সাময়িকভাবে বন্ধ রাখা হয়েছে।' });
       }
       if (!Array.isArray(db.paymentRequests)) db.paymentRequests = [];
+      const plans = Array.isArray(db.systemConfig.subscriptionPlans) ? db.systemConfig.subscriptionPlans : DEFAULT_SUBSCRIPTION_PLANS;
+      const selectedPlan = plans.find((plan) => plan.code === String(req.body?.planCode || '').trim().toUpperCase() && plan.active);
+      if (!selectedPlan || selectedPlan.priceBdt <= 0) return res.status(400).json({ error: 'নির্বাচিত প্যাকেজটি বর্তমানে পেমেন্টের জন্য উপলভ্য নয়।' });
+      if (Number(req.body?.amount) !== selectedPlan.priceBdt) return res.status(400).json({ error: 'পেমেন্টের পরিমাণ নির্বাচিত প্যাকেজের বর্তমান নির্ধারিত মূল্যের সঙ্গে মিলছে না।' });
       const request = createManualPaymentRequest({
         userId: req.authUser!.userId,
         method: req.body?.method,
@@ -3725,7 +3753,9 @@ export function createApp() {
       if (decision !== 'approved' && decision !== 'rejected') return res.status(400).json({ error: 'Decision must be approved or rejected.' });
       const updated = reviewManualPayment(db.paymentRequests[index], decision, req.authUser!.userId, String(req.body?.reviewNote || ''));
       if (decision === 'approved') {
-        const durationDays = Number(req.body?.durationDays);
+        const configuredPlans = Array.isArray(db.systemConfig.subscriptionPlans) ? db.systemConfig.subscriptionPlans : DEFAULT_SUBSCRIPTION_PLANS;
+        const selectedPlan = configuredPlans.find((plan) => plan.code === updated.planCode);
+        const durationDays = req.body?.durationDays === undefined ? Number(selectedPlan?.durationDays || 30) : Number(req.body.durationDays);
         if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 3660) return res.status(400).json({ error: 'Approved payment requires a valid durationDays (1–3660).' });
         if (!db.subscriptions) db.subscriptions = {};
         const current = db.subscriptions[updated.userId];
