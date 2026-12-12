@@ -1864,3 +1864,17 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 - Android mobile-এ map selection, keyboard, dropdown cascade ও submit কাজ করে।
 
 **Implementation note (১১ ডিসেম্বর ২০২৬):** Preview code review-এ `RegistrationLocationSelector` Public `AuthModal` এবং AdminDashboard-এর Worker/Shop creation-এ ব্যবহৃত পাওয়া গেছে। অন্য registration surface যোগ হলে একই component reuse বাধ্যতামূলক। বর্তমানে `MapPinPicker` Google Maps external pin-and-coordinate workflow ব্যবহার করে; embedded draggable map picker হিসেবে একে গণ্য করা যাবে না। Full end-to-end map/GPS, geocoding accuracy, backend persistence এবং Android acceptance tests এখনও আলাদাভাবে সম্পন্ন ও প্রমাণ করতে হবে।
+
+---
+
+## বর্তমান Preview Deployment ও Repository Links (2026-12-12)
+
+এই অংশে বর্তমান Preview পরিবেশের যাচাইকৃত সংযোগ দেওয়া হলো। এটি Production deployment নয়।
+
+- **GitHub Repository:** https://github.com/sayeeda3385/SEBA-BONDHU-CHARU
+- **Canonical Preview Branch:** https://github.com/sayeeda3385/SEBA-BONDHU-CHARU/tree/preview/verified-foundation
+- **Master Requirements README:** https://github.com/sayeeda3385/SEBA-BONDHU-CHARU/blob/preview/verified-foundation/README.md
+- **Render Preview Service Dashboard:** https://dashboard.render.com/web/srv-dccqns0n74is738g0lsg
+- **Render Preview Application:** https://seba-bondhu-charu-preview-ncah.onrender.com
+
+**Render Service Configuration (যাচাইকৃত):** Service ID `srv-dccqns0n74is738g0lsg`; Repository `sayeeda3385/SEBA-BONDHU-CHARU`; Branch `preview/verified-foundation`; Auto Deploy: enabled. এই লিংক ও কনফিগারেশন Preview-এর জন্য; Production-এর জন্য নয়।
