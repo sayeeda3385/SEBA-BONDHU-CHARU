@@ -45,3 +45,43 @@
 4. Shared rate limiting and distributed booking slot protection.
 5. Private quotation PDF, media storage, notification and RBAC E2E tests.
 6. Independent encrypted backup + restore drill.
+
+
+## ২০২৬-১২-১২ — সংশোধনী ও Implementation Update
+
+পূর্ববর্তী Audit Finding অনুযায়ী চারটি ঘাটতির জন্য Preview branch-এ নিচের পরিবর্তন যুক্ত হয়েছে:
+
+1. **Manual Payment Workflow — CODE IMPLEMENTED / LIVE MERCHANT VERIFICATION NOT CONFIGURED**
+   - `src/services/payment.ts`-এ bKash/Nagad/Rocket manual request validation, duplicate Transaction ID rejection, Admin review এবং subscription expiry calculation আছে।
+   - `server.ts`-এ `POST/GET /api/payments/manual`, `POST /api/payments/manual/:id/review`, `GET /api/subscription/me` routes যুক্ত।
+   - Payment approval Admin-এর explicit review ছাড়া হয় না। কোনো live merchant API বা automatic gateway integration দাবি করা হচ্ছে না।
+
+2. **Encrypted Backup Workflow — CODE IMPLEMENTED / INFRASTRUCTURE CONFIGURATION PENDING**
+   - `src/backup-system/index.ts` local persistent-volume copy এবং independent HTTPS offsite upload দুটো সফল না হলে success ফেরত দেয় না।
+   - `src/security/envelopeEncryption.ts` AES-256-GCM data encryption এবং RSA-OAEP/SHA-256 key wrapping যুক্ত করেছে।
+   - Creator-only `POST /api/admin/backups/create` endpoint যুক্ত।
+   - এটি 3-2-1 target-এর code path; persistent volume, offsite provider, RSA keypair, backup schedule/alert এবং isolated restore drill না হওয়া পর্যন্ত 3-2-1 Backup PASS নয়।
+
+3. **RSA/AES Scope Clarification**
+   - নতুন envelope encryption encrypted backup payload-এর জন্য ব্যবহৃত। বিদ্যমান Creator Private Notes AES-256-GCM-এ encrypted থাকে।
+   - পুরো Neon database-এর প্রতিটি field application-level RSA/AES encryption-এ আছে—এমন দাবি করা হচ্ছে না। Database provider-এর at-rest encryption ও TLS আলাদা control।
+   - RSA private key কেবল server secret store-এ রাখতে হবে; Git repository-তে নয়।
+
+4. **User Manual**
+   - `USER_MANUAL.md`-এর placeholder content বদলে Customer, Provider/Shop, Admin/Creator, Manual Payment, Backup/Encryption, Preview Secrets, Troubleshooting ও Change Control-এর operational guide দেওয়া হয়েছে।
+
+### CI Evidence
+- Commit: `b4f803c38f12b5cf14dd25f41ba5ed21b0945f93`
+- GitHub Actions run: `48956527569`
+- TypeScript check: PASS
+- Unit tests: PASS
+- Production build: PASS
+
+### Remaining Acceptance Work
+- Preview Render-এ প্রয়োজনীয় backup secrets ও persistent disk configure করা।
+- আলাদা offsite storage endpoint-এ upload বাস্তবে যাচাই করা।
+- temporary Preview target-এ decrypted restore drill চালানো।
+- Payment request → Admin review → subscription access-এর authenticated E2E test করা।
+- Frontend/Admin UI-তে payment submission ও review screens যুক্ত/যাচাই করা।
+
+**Status:** Code/CI = PASS; live payment gateway = NOT CONFIGURED; 3-2-1 backup & restore = PARTIAL; complete production release = NOT APPROVED.
