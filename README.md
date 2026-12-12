@@ -1898,12 +1898,14 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 | তথ্য | যাচাইকৃত সংখ্যা |
 |---|---:|
 | Provider profiles | 414 |
-| Service categories | 58 |
+| Service categories (total) | 58 |
+| Active service categories | 52 |
+| Archived categories | 6 |
 | Users | 19 |
 | Provider candidates (review inbox) | 255 |
 | Audit log entries | 550 |
 
-**গুরুত্বপূর্ণ অমিল:** প্রত্যাশিত Category সংখ্যা 52; বর্তমানে Database-এ 58টি আছে। কোনো Category অনুমতি ছাড়া Delete/Merge করা হয়নি। ছয়টি অতিরিক্ত/সম্ভাব্য duplicate Category-র Provider/Service/Booking linkage যাচাই করে নিরাপদে reconcile করতে হবে। 414 Provider profile বর্তমান Database-এ আছে; পুরোনো 86 profile পুনরুদ্ধার করা হয়নি।
+**Category Count যাচাই:** Database-এ মোট 58টি Category আছে—এর মধ্যে 52টি `active` এবং 6টি `archived`। ফলে Customer-facing সক্রিয় Category সংখ্যা প্রত্যাশিত 52-এর সঙ্গে মিলে গেছে। Archived Category-গুলোতে বর্তমানে Provider linkage 0 পাওয়া গেছে; এগুলো মুছে ফেলা হয়নি। 414 Provider profile বর্তমান Database-এ আছে; পুরোনো 86 profile পুনরুদ্ধার করা হয়নি।
 
 ### Code ও Data Persistence Audit
 - `src/server/store.ts`-এ Neon PostgreSQL `public.app_state` JSONB state load/write এবং revision increment implementation আছে; Render log-এ Neon revision 1808 load নিশ্চিত।
@@ -1914,10 +1916,9 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 - Quotation PDF-এর private server-side generation/storage ও পূর্ণ in-app inbox workflow আলাদাভাবে যাচাই/সম্পন্ন করতে হবে।
 
 ### পরবর্তী বাধ্যতামূলক কাজ
-1. 58 Category-র মধ্যে 52টি canonical category mapping নিশ্চিত করা; সংশ্লিষ্ট profile/service references অক্ষত রেখে duplicate merge/archive পরিকল্পনা তৈরি।
-2. 414 Provider profile-র integrity, unique IDs/phones, category references ও location completeness audit।
-3. JSONB state থেকে প্রয়োজনীয় normalized PostgreSQL tables/transactions-এ ধাপে ধাপে migration; backup/rollback ও concurrency tests।
-4. Authentication, RBAC, GPS/manual location, nearby search, Booking, Quotation, PDF, notifications, profile media ও Admin CRUD-এর automated এবং live Preview tests।
-5. Independent encrypted backup copy ও isolated restore drill সম্পন্ন করে প্রমাণ নথিভুক্ত।
+1. Active 52 Category-র সঙ্গে 414 Provider profile-এর category reference ও location completeness audit।
+2. JSONB state থেকে প্রয়োজনীয় normalized PostgreSQL tables/transactions-এ ধাপে ধাপে migration; backup/rollback ও concurrency tests।
+3. Authentication, RBAC, GPS/manual location, nearby search, Booking, Quotation, PDF, notifications, profile media ও Admin CRUD-এর automated এবং live Preview tests।
+4. Independent encrypted backup copy ও isolated restore drill সম্পন্ন করে প্রমাণ নথিভুক্ত।
 
 **Completion Rule:** শুধু deployment LIVE হওয়া মানেই Master Requirements সম্পূর্ণ নয়। উপরের Pending কাজগুলো বাস্তব code, database, tests এবং Preview evidence দিয়ে বন্ধ না হওয়া পর্যন্ত Project Status হবে “Verification in Progress”.
