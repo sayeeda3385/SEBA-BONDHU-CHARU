@@ -710,4 +710,14 @@ export const api = {
     requestJson<{ ok: boolean; deletedId: string }>(`/api/notices/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     }),
+
+  // Manual subscription payments
+  getManualPayments: () =>
+    requestJson<{ items: { id: string; userId: string; method: 'bkash'|'nagad'|'rocket'; senderNumber: string; transactionId: string; amount: number; currency: 'BDT'; planCode: string; status: 'pending'|'approved'|'rejected'; submittedAt: string; reviewedAt?: string; reviewNote?: string }[] }>('/api/payments/manual'),
+  submitManualPayment: (body: { method: 'bkash'|'nagad'|'rocket'; senderNumber: string; transactionId: string; amount: number; planCode: string }) =>
+    requestJson<{ item: { id: string; status: string } }>('/api/payments/manual', { method: 'POST', body: JSON.stringify(body) }),
+  reviewManualPayment: (id: string, body: { decision: 'approved'|'rejected'; durationDays?: number; reviewNote?: string }) =>
+    requestJson<{ item: { id: string; status: string }; subscription?: { planCode: string; expiresAt: string } | null }>(`/api/payments/manual/${encodeURIComponent(id)}/review`, { method: 'POST', body: JSON.stringify(body) }),
+  getMySubscription: () =>
+    requestJson<{ subscription: { planCode: string; expiresAt: string } | null; active: boolean }>('/api/subscription/me'),
 };
