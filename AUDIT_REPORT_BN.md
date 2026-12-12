@@ -85,3 +85,11 @@
 - Frontend/Admin UI-তে payment submission ও review screens যুক্ত/যাচাই করা।
 
 **Status:** Code/CI = PASS; live payment gateway = NOT CONFIGURED; 3-2-1 backup & restore = PARTIAL; complete production release = NOT APPROVED.
+
+
+### ২০২৬-১২-১২ — Payment UI Implementation
+- `src/components/AdminPaymentReview.tsx` যুক্ত: Admin pending payment list, sender number/Transaction ID/amount/plan visibility, approval/rejection, review note এবং approval duration input।
+- `src/lib/api.ts`-এ manual payment submit/list/review এবং subscription status client methods যুক্ত।
+- `src/components/AdminDashboard.tsx`-এ Admin/Super Admin-এর জন্য “সাবস্ক্রিপশন পেমেন্ট” section যুক্ত।
+- নতুন CI run `48962674633`: TypeScript check PASS, Unit tests PASS, Production build PASS।
+- Customer payment submission UI, payment E2E, Render Preview runtime verification এবং live merchant API এখনও বাকি। UI যুক্ত হওয়া মানেই বাস্তব merchant payment verify হয়েছে—এমন নয়।
