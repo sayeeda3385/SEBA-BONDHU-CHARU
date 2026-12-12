@@ -4,7 +4,6 @@ import {
   calculateSubscriptionExpiry,
   createManualPaymentRequest,
   reviewManualPayment,
-  type ManualPaymentRequest,
 } from '../services/payment';
 
 const base = {
