@@ -1142,8 +1142,14 @@ export function createApp() {
     if (hasAnyCoordinate && !hasValidCoordinatePair) {
       return res.status(400).json({ error: 'GPS latitude ও longitude সঠিকভাবে দিন; 0,0 গ্রহণযোগ্য নয়।' });
     }
+    if (radiusKm !== null && (!Number.isFinite(radiusKm) || radiusKm <= 0 || radiusKm > 500)) {
+      return res.status(400).json({ error: 'Radius 0 থেকে 500 KM-এর মধ্যে দিন।' });
+    }
 
     const selectedLocation = locationId ? db.locations.find((l) => l.id === locationId) || null : null;
+    if (locationId && !selectedLocation) {
+      return res.status(400).json({ error: 'নির্বাচিত এলাকা পাওয়া যায়নি।' });
+    }
     const refLat = lat ?? selectedLocation?.lat ?? null;
     const refLng = lng ?? selectedLocation?.lng ?? null;
 
