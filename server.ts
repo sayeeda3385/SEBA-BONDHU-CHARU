@@ -1541,6 +1541,7 @@ export function createApp() {
     const db = getDb();
     const provider = db.providers.find((p) => p.id === req.params.id);
     if (!provider) return res.status(404).json({ error: 'Provider not found.' });
+    if (!isPubliclyDiscoverableProvider(provider)) return res.status(404).json({ error: 'Provider not found.' });
     const allProviderReviews = db.reviews.filter((r) => r.providerId === provider.id);
     const stats = calculateProviderRatingStats(allProviderReviews);
     const reviews = allProviderReviews
