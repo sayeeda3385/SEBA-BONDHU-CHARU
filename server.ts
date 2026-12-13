@@ -3596,6 +3596,52 @@ export function createApp() {
     return true;
   }
 
+  // Read-only Creator diagnostic: identify which configured secret can authenticate
+  // existing notes without returning plaintext or modifying any encrypted record.
+  app.get('/api/private-notes/key-check', (req: AuthedRequest, res) => {
+    if (!requireCreatorOwner(req, res)) return;
+    try {
+      const db = getDb();
+      const notes = (Array.isArray(db.privateNotes) ? db.privateNotes : [])
+        .filter((note) => note.ownerUserId === req.authUser!.userId);
+      const candidates = [
+        { keyName: 'PRIVATE_NOTES_ENCRYPTION_KEY2', secret: process.env.PRIVATE_NOTES_ENCRYPTION_KEY2 },
+        { keyName: 'PRIVATE_NOTES_ENCRYPTION_KEY', secret: process.env.PRIVATE_NOTES_ENCRYPTION_KEY },
+        { keyName: 'SESSION_SECRET', secret: process.env.SESSION_SECRET },
+      ].filter((item): item is { keyName: string; secret: string } =>
+        Boolean(item.secret && item.secret.trim().length >= 32));
+      const results = candidates.map(({ keyName, secret }) => {
+        let decryptableCount = 0;
+        for (const note of notes) {
+          try {
+            const decipher = crypto.createDecipheriv(
+              'aes-256-gcm',
+              privateNotesKey(secret),
+              Buffer.from(note.iv, 'base64'),
+            );
+            decipher.setAuthTag(Buffer.from(note.tag, 'base64'));
+            const plaintext = Buffer.concat([
+              decipher.update(Buffer.from(note.ciphertext, 'base64')),
+              decipher.final(),
+            ]).toString('utf8');
+            const parsed = JSON.parse(plaintext);
+            if (parsed && typeof parsed.title === 'string' && typeof parsed.content === 'string') {
+              decryptableCount += 1;
+            }
+          } catch {
+            // A failed authentication/decode is counted only; no note data is exposed.
+          }
+        }
+        return { keyName, decryptableCount };
+      });
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ totalNotes: notes.length, candidates: results, readOnly: true });
+    } catch (error) {
+      console.error('Private notes key diagnostic failed:', error instanceof Error ? error.message : 'unknown');
+      res.status(503).json({ error: 'Private notes key diagnostic is temporarily unavailable.' });
+    }
+  });
+
   app.get('/api/private-notes', (req: AuthedRequest, res) => {
     if (!requireCreatorOwner(req, res)) return;
     try {
