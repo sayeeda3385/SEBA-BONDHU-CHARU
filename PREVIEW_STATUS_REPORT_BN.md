@@ -9,15 +9,16 @@
 
 ## সর্বশেষ Deploy — LIVE
 
-- Commit: `748023c380a64bc550fa88589aca28070a0c3faf`
-- Deploy ID: `dep-dcf8ok0u01pc73b2fhag`
+- Latest code commit: `81a3f093ade227a49cb9abd27023a05a805053d3`
+- Latest code deploy: `dep-dcfcq0tmog8s73d9r1lg`
 - Render status: `live`
 - GitHub Actions: Preview quality checks — **success** (TypeScript, Unit Tests, Production Build)
 
 ## সর্বশেষ CI যাচাই
 
-- GitHub Actions run `49108284299` — **success** (Preview quality checks)।
-- Render Preview commit `748023c380a64bc550fa88589aca28070a0c3faf` — **LIVE**।
+- GitHub Actions run `49136682596` — **success** (TypeScript, Unit Tests, Production Build)।
+- Render Preview commit `81a3f093ade227a49cb9abd27023a05a805053d3` — **LIVE**।
+- `GET /api/shops/nearby` now supports validated coordinates, location/category/service-mode/text filters, distance sorting and pagination; this endpoint still needs authenticated real-device/browser acceptance.
 - এই সর্বশেষ commit-এ Private Notes-এর read-only key-check request-এ authenticated app token ব্যবহারের সংশোধন রয়েছে; নোট উদ্ধার/কী পরিবর্তন এই প্রতিবেদনের কাজের অন্তর্ভুক্ত নয়।
 
 ## Neon Preview Database — Read-only verification
