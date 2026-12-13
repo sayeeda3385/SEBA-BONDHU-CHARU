@@ -65,6 +65,60 @@ import {
 dotenv.config();
 
 type RoutingPoint = { lat: number; lng: number };
+
+function isPubliclyDiscoverableProvider(provider: ProviderProfile): boolean {
+  const listingStatus = (provider as ProviderProfile & { listingStatus?: string }).listingStatus;
+  return provider.verificationStatus === 'verified' ||
+    (provider.verificationStatus === 'unverified' && listingStatus === 'live');
+}
+
+function toPublicProviderProfile(provider: ProviderProfile): Omit<
+  ProviderProfile,
+  | 'submittedByUserId'
+  | 'assignedReviewerId'
+  | 'reviewNotes'
+  | 'verificationMethod'
+  | 'verificationNotes'
+  | 'reviewedByUserId'
+  | 'reviewedByName'
+  | 'reviewedAt'
+> {
+  const privateFields = new Set([
+    'submittedByUserId',
+    'assignedReviewerId',
+    'reviewNotes',
+    'verificationMethod',
+    'verificationNotes',
+    'reviewedByUserId',
+    'reviewedByName',
+    'reviewedAt',
+    'reviewAssignedAt',
+    'reviewAssignedToName',
+    'reviewAssignedToUserId',
+    'profileClaimReviewStatus',
+    'candidateId',
+    'candidateIds',
+    'candidateSources',
+    'mergedAt',
+    'mergedFromProviderIds',
+    'mergedProviderIds',
+    'ownerVerification',
+    'licenseVerification',
+  ]);
+  return Object.fromEntries(
+    Object.entries(provider).filter(([key]) => !privateFields.has(key))
+  ) as Omit<
+    ProviderProfile,
+    | 'submittedByUserId'
+    | 'assignedReviewerId'
+    | 'reviewNotes'
+    | 'verificationMethod'
+    | 'verificationNotes'
+    | 'reviewedByUserId'
+    | 'reviewedByName'
+    | 'reviewedAt'
+  >;
+}
 const roadDistanceCache = new Map<string, number | null>();
 let lastRoutingRequestAt = 0;
 let routingQueue: Promise<void> = Promise.resolve();
@@ -1166,7 +1220,7 @@ export function createApp() {
 
     const results = db.providers
       .filter((p) => {
-        if (p.verificationStatus !== 'verified') return false;
+        if (!isPubliclyDiscoverableProvider(p)) return false;
         if (entityKind && p.entityKind !== entityKind) return false;
         if (verifiedOnly && p.verificationStatus !== 'verified') return false;
         if (availableNow && !p.availableNow) return false;
@@ -1220,7 +1274,7 @@ export function createApp() {
             : null;
         const linkedUserAvatar = userAvatarById.get(p.userId);
         return {
-          ...p,
+          ...toPublicProviderProfile(p),
           profileImageUrl: p.profileImageUrl || linkedUserAvatar || undefined,
           coordinateAccuracy,
           distanceKm,
@@ -1237,7 +1291,7 @@ export function createApp() {
         return b.ratingAvg - a.ratingAvg;
       });
 
-    const publicDirectory = db.providers.filter((p) => p.verificationStatus === 'verified');
+    const publicDirectory = db.providers.filter(isPubliclyDiscoverableProvider);
     const totals = {
       providers: publicDirectory.filter((p) => p.entityKind === 'worker').length,
       shops: publicDirectory.filter((p) => p.entityKind === 'shop').length,
@@ -1278,7 +1332,7 @@ export function createApp() {
 
     const results = db.providers
       .filter((provider) => {
-        if (provider.entityKind !== 'shop' || provider.verificationStatus !== 'verified') return false;
+        if (provider.entityKind !== 'shop' || !isPubliclyDiscoverableProvider(provider)) return false;
         if (categoryId && !provider.categoryIds.includes(categoryId)) return false;
         if (!matchesServiceLocationFilter(provider.serviceMode, serviceMode)) return false;
         if (selectedLocation && !isProviderInLocationScope(provider, selectedLocation) && !(radiusKm && refLat !== null && refLng !== null)) return false;
@@ -1299,7 +1353,7 @@ export function createApp() {
           ? calculateDistanceKm(refLat, refLng, provider.lat, provider.lng)
           : null;
         return {
-          ...provider,
+          ...toPublicProviderProfile(provider),
           profileImageUrl: provider.profileImageUrl || userAvatarById.get(provider.userId) || undefined,
           distanceKm,
         };
@@ -1315,7 +1369,7 @@ export function createApp() {
         return b.ratingAvg - a.ratingAvg;
       });
 
-    const totalShops = db.providers.filter((provider) => provider.entityKind === 'shop' && provider.verificationStatus === 'verified').length;
+    const totalShops = db.providers.filter((provider) => provider.entityKind === 'shop' && isPubliclyDiscoverableProvider(provider)).length;
     const limit = Math.min(60, Math.max(1, Number(req.query.limit) || 30));
     const offset = Math.max(0, Number(req.query.offset) || 0);
     res.json({
@@ -1495,7 +1549,7 @@ export function createApp() {
     const linkedUser = db.users.find((user) => user.id === provider.userId);
     res.json({
       provider: {
-        ...provider,
+        ...toPublicProviderProfile(provider),
         profileImageUrl: provider.profileImageUrl || linkedUser?.profileImageUrl || undefined,
       },
       reviews,
