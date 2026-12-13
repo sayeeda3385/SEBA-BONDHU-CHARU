@@ -9,10 +9,16 @@
 
 ## সর্বশেষ Deploy — LIVE
 
-- Commit: `64fceb4b910bd12c44fcecfc6b1b1e616ec66cef`
-- Deploy ID: `dep-dcer9egd9mgs73clrpog`
+- Commit: `748023c380a64bc550fa88589aca28070a0c3faf`
+- Deploy ID: `dep-dcf8ok0u01pc73b2fhag`
 - Render status: `live`
 - GitHub Actions: Preview quality checks — **success** (TypeScript, Unit Tests, Production Build)
+
+## সর্বশেষ CI যাচাই
+
+- GitHub Actions run `49108284299` — **success** (Preview quality checks)।
+- Render Preview commit `748023c380a64bc550fa88589aca28070a0c3faf` — **LIVE**।
+- এই সর্বশেষ commit-এ Private Notes-এর read-only key-check request-এ authenticated app token ব্যবহারের সংশোধন রয়েছে; নোট উদ্ধার/কী পরিবর্তন এই প্রতিবেদনের কাজের অন্তর্ভুক্ত নয়।
 
 ## Neon Preview Database — Read-only verification
 
@@ -38,6 +44,11 @@
 4. Local/test fallback follows the same collision semantics.
 5. Regression tests added; latest GitHub CI passed and latest Preview deploy is live.
 6. Neon reservation table has resource columns: provider_id, scheduled_date, scheduled_time, service_mode, branch_id.
+
+## Neon Object Storage — Read-only status
+
+- Neon Preview branch-এ object storage enabled পাওয়া গেছে; বিদ্যমান private bucket `seba-profile-photos`।
+- এটি profile-photo storage-এর উপস্থিতি নিশ্চিত করে, কিন্তু encrypted backup/restore প্রস্তুত—এমন প্রমাণ নয়। আলাদা backup bucket/policy, application credentials, offsite configuration, key management এবং isolated restore drill ছাড়া backup status **NOT READY**-ই থাকবে। কোনো নতুন bucket বা credential তৈরি করা হয়নি।
 
 ## Remaining work / acceptance blockers
 
