@@ -2044,3 +2044,13 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 - কোনো paid resource/API/agent ব্যবহার করা হয়নি; Production, `main` এবং PRINT CHARU অপরিবর্তিত।
 
 **এই Status Update-ই ২০২৬-১২-১৩ তারিখের বর্তমান Preview evidence-এর জন্য প্রযোজ্য। কোনো requirement শুধু নথিতে লেখা বা deployment LIVE হওয়ার কারণে Complete হবে না।**
+
+
+
+### ৩০.১১ — ২০২৬-১২-১৩ Nearby Shop Discovery API Correction
+
+- Code commit: `81a3f093ade227a49cb9abd27023a05a805053d3`; GitHub Actions run `49136682596` — TypeScript, Unit Tests ও Production Build **PASS**।
+- Render Preview deploy `dep-dcfcq0tmog8s73d9r1lg` — **LIVE**।
+- `GET /api/shops/nearby` আগের placeholder implementation-এ সব verified shop একসঙ্গে ফেরত দিত; GPS, radius, location, category, service mode, search বা pagination প্রয়োগ করত না।
+- এখন endpoint coordinate validation (0,0 নিষিদ্ধ), location/category/service-mode/text filtering, distance sorting, radius filtering, profile-image fallback এবং bounded pagination/total count সমর্থন করে।
+- এই পরিবর্তন Preview-only। বাস্তব Customer/Admin browser session দিয়ে endpoint ও mobile UI acceptance এখনও আলাদাভাবে পরীক্ষা করতে হবে; CI PASS-কে browser E2E PASS হিসেবে গণ্য করা যাবে না।
