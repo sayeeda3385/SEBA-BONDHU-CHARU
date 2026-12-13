@@ -7,6 +7,7 @@ type PrivateNote = { id: string; title: string; content: string; createdAt: stri
 export function PrivateNotesWorkspace() {
   const [items, setItems] = useState<PrivateNote[]>([]);
   const [lockedCount, setLockedCount] = useState(0);
+  const [keyCheck, setKeyCheck] = useState<{ totalNotes: number; candidates: { keyName: string; decryptableCount: number }[]; readOnly: boolean } | null>(null);
   const [selectedId, setSelectedId] = useState('');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
@@ -14,6 +15,16 @@ export function PrivateNotesWorkspace() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+
+  async function checkEncryptionKeys() {
+    setBusy(true); setError(''); setMessage(''); setKeyCheck(null);
+    try {
+      const result = await api.checkPrivateNotesKeys();
+      setKeyCheck(result);
+      setMessage('এনক্রিপশন-কী সামঞ্জস্য পরীক্ষা সম্পন্ন হয়েছে। কোনো নোট পরিবর্তন করা হয়নি।');
+    } catch (err) { setError(err instanceof Error ? err.message : 'কী পরীক্ষা করা যায়নি।'); }
+    finally { setBusy(false); }
+  }
 
   async function load() {
     setBusy(true); setError('');
@@ -243,6 +254,8 @@ export function PrivateNotesWorkspace() {
       </div>
       <button type="button" disabled={busy} onClick={() => void appendPasswordRecoveryNote()} className="w-full rounded-xl border-2 border-emerald-400 bg-emerald-700 px-4 py-3 text-sm font-bold text-white shadow-lg disabled:opacity-50">🔐 Password Recovery তথ্য নতুন নোটে যোগ করুন</button>
       <button type="button" disabled={busy} onClick={() => void importMasterReadmeNotes()} className="w-full rounded-xl border border-sky-400/60 bg-sky-950/60 px-4 py-3 text-sm font-bold text-sky-100 disabled:opacity-50">📘 Master README থেকে Section 31 ও 32.20 নোটবুকে কপি করুন</button>
+      <button type="button" disabled={busy} onClick={() => void checkEncryptionKeys()} className="w-full rounded-xl border border-amber-400/60 bg-amber-950/40 px-4 py-3 text-sm font-bold text-amber-100 disabled:opacity-50">🔎 পুরোনো নোটের Encryption Key পরীক্ষা করুন</button>
+      {keyCheck && <div role="status" className="rounded-xl border border-amber-500/40 bg-amber-950/30 px-4 py-3 text-xs leading-5 text-amber-100"><p className="font-bold">Read-only Key Check — মোট {keyCheck.totalNotes}টি নোট</p>{keyCheck.candidates.map((candidate) => <p key={candidate.keyName}>{candidate.keyName}: {candidate.decryptableCount}/{keyCheck.totalNotes}টি নোট খোলা যায়</p>)}<p className="mt-1 text-amber-200/80">শুধু কী-এর নাম ও খোলা যায় এমন নোটের সংখ্যা দেখানো হয়েছে; কোনো Secret বা নোটের লেখা প্রকাশ করা হয়নি।</p></div>}
       {lockedCount > 0 && <p role="status" className="rounded-xl border border-amber-500/40 bg-amber-950/30 px-4 py-3 text-xs leading-5 text-amber-200">{lockedCount}টি পুরোনো নোটের এনক্রিপশন-কী মেলেনি। নোটগুলো ডেটাবেসে অক্ষত আছে, কিন্তু সঠিক পুরোনো কী ছাড়া খোলা যাবে না। যেসব নোট খোলা যাচ্ছে সেগুলো আলাদাভাবে দেখানো হচ্ছে।</p>}
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.5fr)] gap-4">
         <aside className="rounded-2xl border border-[#1E4A3A] bg-[#0D261D] p-4 space-y-3">
