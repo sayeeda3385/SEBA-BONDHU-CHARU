@@ -1243,8 +1243,82 @@ export function createApp() {
 
   app.get('/api/shops/nearby', (req, res) => {
     const db = getDb();
-    const shops = db.providers.filter((p) => p.entityKind === 'shop' && p.verificationStatus === 'verified');
-    res.json({ items: shops });
+    const q = normalizeSearchText(String(req.query.q || ''));
+    const categoryId = req.query.category_id ? String(req.query.category_id) : '';
+    const locationId = req.query.location_id ? String(req.query.location_id) : '';
+    const serviceMode = (req.query.service_mode ? String(req.query.service_mode) : 'all') as ServiceLocationType | 'all';
+    const lat = req.query.lat !== undefined ? Number(req.query.lat) : null;
+    const lng = req.query.lng !== undefined ? Number(req.query.lng) : null;
+    const radiusKm = req.query.radius_km ? Number(req.query.radius_km) : null;
+    const hasAnyCoordinate = req.query.lat !== undefined || req.query.lng !== undefined;
+    const hasValidCoordinatePair =
+      lat !== null && lng !== null &&
+      Number.isFinite(lat) && Number.isFinite(lng) &&
+      lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180 &&
+      !(lat === 0 && lng === 0);
+    if (hasAnyCoordinate && !hasValidCoordinatePair) {
+      return res.status(400).json({ error: 'GPS latitude ও longitude সঠিকভাবে দিন; 0,0 গ্রহণযোগ্য নয়।' });
+    }
+    if (radiusKm !== null && (!Number.isFinite(radiusKm) || radiusKm <= 0 || radiusKm > 500)) {
+      return res.status(400).json({ error: 'Radius 0 থেকে 500 KM-এর মধ্যে দিন।' });
+    }
+
+    const selectedLocation = locationId ? db.locations.find((location) => location.id === locationId) || null : null;
+    if (locationId && !selectedLocation) return res.status(400).json({ error: 'নির্বাচিত এলাকা পাওয়া যায়নি।' });
+    const refLat = lat ?? selectedLocation?.lat ?? null;
+    const refLng = lng ?? selectedLocation?.lng ?? null;
+    const categoryNamesById = new Map(db.categories.map((category) => [category.id, `${category.nameBn} ${category.nameEn}`]));
+    const userAvatarById = new Map(db.users.map((user) => [user.id, user.profileImageUrl]));
+
+    const results = db.providers
+      .filter((provider) => {
+        if (provider.entityKind !== 'shop' || provider.verificationStatus !== 'verified') return false;
+        if (categoryId && !provider.categoryIds.includes(categoryId)) return false;
+        if (!matchesServiceLocationFilter(provider.serviceMode, serviceMode)) return false;
+        if (selectedLocation && !isProviderInLocationScope(provider, selectedLocation) && !(radiusKm && refLat !== null && refLng !== null)) return false;
+        if (q) {
+          const categoryNames = provider.categoryIds.map((id) => categoryNamesById.get(id) || '').join(' ');
+          const haystack = normalizeSearchText(`${provider.displayName} ${provider.shopName || ''} ${provider.addressBn} ${provider.addressEn} ${provider.bioBn} ${provider.bioEn} ${provider.skills.join(' ')} ${categoryNames}`);
+          if (!haystack.includes(q)) return false;
+        }
+        return true;
+      })
+      .map((provider) => {
+        const hasCoordinates =
+          Number.isFinite(provider.lat) && Number.isFinite(provider.lng) &&
+          provider.lat >= -90 && provider.lat <= 90 &&
+          provider.lng >= -180 && provider.lng <= 180 &&
+          !(provider.lat === 0 && provider.lng === 0);
+        const distanceKm = refLat !== null && refLng !== null && hasCoordinates
+          ? calculateDistanceKm(refLat, refLng, provider.lat, provider.lng)
+          : null;
+        return {
+          ...provider,
+          profileImageUrl: provider.profileImageUrl || userAvatarById.get(provider.userId) || undefined,
+          distanceKm,
+        };
+      })
+      .filter((provider) => {
+        if (radiusKm && refLat !== null && refLng !== null) return provider.distanceKm !== null && provider.distanceKm <= radiusKm;
+        return true;
+      })
+      .sort((a, b) => {
+        if (a.distanceKm !== null && b.distanceKm !== null) return a.distanceKm - b.distanceKm;
+        if (a.distanceKm !== null) return -1;
+        if (b.distanceKm !== null) return 1;
+        return b.ratingAvg - a.ratingAvg;
+      });
+
+    const totalShops = db.providers.filter((provider) => provider.entityKind === 'shop' && provider.verificationStatus === 'verified').length;
+    const limit = Math.min(60, Math.max(1, Number(req.query.limit) || 30));
+    const offset = Math.max(0, Number(req.query.offset) || 0);
+    res.json({
+      items: results.slice(offset, offset + limit),
+      totals: { shops: totalShops },
+      matchingCount: results.length,
+      hasMore: offset + limit < results.length,
+      nextOffset: offset + limit,
+    });
   });
 
   app.get('/api/providers/mine', requireAuth, (req: AuthedRequest, res) => {
