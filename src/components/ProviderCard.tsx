@@ -103,7 +103,11 @@ export function ProviderCard({
                 <>
                   <span aria-hidden="true">·</span>
                   <span className="text-amber-300 font-medium">
-                    {provider.source === 'community_submitted' ? 'কমিউনিটি সংযোজিত' : 'পর্যালোচনাধীন'}
+                    {(provider as ProviderProfile & { listingStatus?: string }).listingStatus === 'live'
+                      ? 'তালিকাভুক্ত · যাচাই হয়নি'
+                      : provider.source === 'community_submitted'
+                        ? 'কমিউনিটি সংযোজিত'
+                        : 'পর্যালোচনাধীন'}
                   </span>
                 </>
               )}
