@@ -1,6 +1,6 @@
 # SEBA BONDHU CHARU — Current Preview Status Report
 
-**তারিখ:** ২০২৬-১২-১৩  
+**তারিখ:** ২০২৬-১২-১৪  
 **Repository:** https://github.com/sayeeda3385/SEBA-BONDHU-CHARU  
 **Branch:** `preview/verified-foundation`  
 **Preview URL:** https://seba-bondhu-charu-preview-ncah.onrender.com  
@@ -9,15 +9,16 @@
 
 ## সর্বশেষ Deploy — LIVE
 
-- Latest code commit: `81a3f093ade227a49cb9abd27023a05a805053d3`
-- Latest code deploy: `dep-dcfcq0tmog8s73d9r1lg`
+- Latest code commit: `f7044bef21ace83bd5950f204caff7785ba32e9b`
+- Latest code deploy: `dep-dcfe0bt9el5s73aa4fe0`
 - Render status: `live`
-- GitHub Actions: Preview quality checks — **success** (TypeScript, Unit Tests, Production Build)
+- GitHub Actions: Preview quality checks — **success** (run `49145377930`; TypeScript, Unit Tests, Production Build)
 
 ## সর্বশেষ CI যাচাই
 
-- GitHub Actions run `49136682596` — **success** (TypeScript, Unit Tests, Production Build)।
-- Render Preview commit `81a3f093ade227a49cb9abd27023a05a805053d3` — **LIVE**।
+- GitHub Actions run `49145377930` — **success** (TypeScript, Unit Tests, Production Build)।
+- Render Preview commit `f7044bef21ace83bd5950f204caff7785ba32e9b` — **LIVE**।
+- `GET /api/providers/nearby` now validates radius range (0–500 KM) and rejects unknown location IDs with HTTP 400.
 - `GET /api/shops/nearby` now supports validated coordinates, location/category/service-mode/text filters, distance sorting and pagination; this endpoint still needs authenticated real-device/browser acceptance.
 - এই সর্বশেষ commit-এ Private Notes-এর read-only key-check request-এ authenticated app token ব্যবহারের সংশোধন রয়েছে; নোট উদ্ধার/কী পরিবর্তন এই প্রতিবেদনের কাজের অন্তর্ভুক্ত নয়।
 
