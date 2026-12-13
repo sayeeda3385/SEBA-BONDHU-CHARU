@@ -1,6 +1,6 @@
 import { FileLock2, Plus, Save, Search, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { api } from '../lib/api';
+import { api, getAccessToken } from '../lib/api';
 
 type PrivateNote = { id: string; title: string; content: string; createdAt: string; updatedAt: string };
 
@@ -19,7 +19,14 @@ export function PrivateNotesWorkspace() {
   async function checkEncryptionKeys() {
     setBusy(true); setError(''); setMessage(''); setKeyCheck(null);
     try {
-      const result = await api.checkPrivateNotesKeys();
+      const token = getAccessToken();
+      const response = await fetch('/api/private-notes/key-check', {
+        method: 'GET',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        cache: 'no-store',
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || `Key check failed (${response.status})`);
       setKeyCheck(result);
       setMessage('এনক্রিপশন-কী সামঞ্জস্য পরীক্ষা সম্পন্ন হয়েছে। কোনো নোট পরিবর্তন করা হয়নি।');
     } catch (err) { setError(err instanceof Error ? err.message : 'কী পরীক্ষা করা যায়নি।'); }
