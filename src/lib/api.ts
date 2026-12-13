@@ -239,6 +239,8 @@ export const api = {
   // Creator-only encrypted private notes
   getPrivateNotes: () =>
     requestJson<{ items: { id: string; title: string; content: string; createdAt: string; updatedAt: string }[]; lockedCount?: number }>('/api/private-notes'),
+  checkPrivateNotesKeys: () =>
+    requestJson<{ totalNotes: number; candidates: { keyName: string; decryptableCount: number }[]; readOnly: boolean }>('/api/private-notes/key-check'),
   createPrivateNote: (body: { title: string; content: string }) =>
     requestJson<{ item: { id: string; title: string; content: string; createdAt: string; updatedAt: string } }>('/api/private-notes', { method: 'POST', body: JSON.stringify(body) }),
   updatePrivateNote: (id: string, body: { title: string; content: string }) =>
