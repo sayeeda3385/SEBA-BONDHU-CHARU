@@ -27,7 +27,7 @@
 > Android-first Local Service Marketplace  
 > Project Version: 1.0  
 > Requirements Version: Master Requirements v1.0  
-> Project Status: Preview Deployment / Verification In Progress (2026-12-10)
+> Project Status: Preview Deployment / Verification In Progress (2026-12-13)
 
 ---
 
@@ -2003,7 +2003,7 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 - Public password-recovery request throttling now persists hashed IP/phone buckets in the same table with a one-hour window.
 - The table is created additively during persistent-store initialization; no existing customer/provider/category rows are rewritten.
 - CI run **49015278898**: TypeScript check, unit tests and production build **PASS**. Preview deploy **dep-dceprvnmo9as73anrfig** is **LIVE** on commit `ea5ab096fd32ac872fe7ec47dd1cafc03c2fb7f1`; the table's presence was confirmed with a read-only Neon catalog query.
-- **Still pending:** distributed booking-slot locking; the booking lock remains process-local. Recovery throttling's real-user browser acceptance test and broader authentication E2E remain pending.
+- **Superseded on 2026-12-13:** distributed booking-slot locking was subsequently implemented with PostgreSQL advisory locks and persistent reservation rows (see Section ৩০.৯). The remaining recovery-throttling browser acceptance test and broader authentication E2E remain pending.
 
 
 ### ৩০.৮ — ২০২৬-১২-১৩ Distributed Booking Slot Reservation
@@ -2027,3 +2027,20 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 - Render Preview deploy `dep-dcer9egd9mgs73clrpog`: **LIVE**, commit `64fceb4b...`.
 - Neon catalog verification confirmed the five resource columns (`provider_id`, `scheduled_date`, `scheduled_time`, `service_mode`, `branch_id`) exist. No reservation rows were present during verification.
 - **Still not proven:** two real authenticated browser clients racing concurrently against Preview. This requires authorized test accounts and runtime test execution. JSONB app-state writes remain a separate concurrency limitation; this change does not claim normalized booking records.
+
+
+### ৩০.১০ — ২০২৬-১২-১৩ সর্বশেষ Preview Verification Update
+
+এই অংশটি ২০২৬-১২-১৩ তারিখের পরবর্তী read-only verification অনুযায়ী আগের তারিখযুক্ত Status Note-গুলোকে আপডেট করে; কোনো পুরোনো requirement মুছে দেয় না।
+
+- সর্বশেষ Preview code commit: `748023c380a64bc550fa88589aca28070a0c3faf`; Render deploy `dep-dcf8ok0u01pc73b2fhag` — **LIVE**।
+- Documentation refresh commit: `e7f19518dca093fe01776b8eee50e87fbd30d246`; GitHub Actions run `49108755825` — **success**; Render deploy `dep-dcf8qup42hec73820s2g` — **LIVE**।
+- Neon Preview read-only counts: 414 provider/shop profiles, 52 active categories, 6 archived categories, 19 users; app_state revision 1852। 86 পুরোনো profile পুনরুদ্ধার করা হয়নি।
+- All 414 provider profiles have at least one category linkage; one duplicate primary-phone group এবং একটি profile-এর coordinate missing—পরিচয়/ঠিকানা যাচাই ছাড়া কোনো পরিবর্তন করা যাবে না। কোনো profile-এর coordinate (0,0) নয়।
+- Shared authentication rate-limit table এবং PostgreSQL booking reservation table বিদ্যমান; reservation conflict regression tests CI-তে পাস করেছে। দুইটি স্বাধীন authenticated browser client দিয়ে concurrent booking acceptance এখনও অসম্পন্ন।
+- Neon Object Storage-এ বিদ্যমান private bucket `seba-profile-photos` পাওয়া গেছে; এটি encrypted backup readiness প্রমাণ করে না।
+- **Backup/restore NOT READY:** Render Free-এ persistent disk নেই; dedicated backup endpoint/token, RSA key configuration এবং isolated restore drill অনুপস্থিত।
+- **Project acceptance এখনও IN PROGRESS:** authenticated role/ownership E2E, real-device GPS/nearby/road-distance acceptance, quotation PDF/private storage, media/notification acceptance, normalized relational migration, AI failover failure tests, live payment gateway credentials এবং Creator-approved plan catalog বাকি।
+- কোনো paid resource/API/agent ব্যবহার করা হয়নি; Production, `main` এবং PRINT CHARU অপরিবর্তিত।
+
+**এই Status Update-ই ২০২৬-১২-১৩ তারিখের বর্তমান Preview evidence-এর জন্য প্রযোজ্য। কোনো requirement শুধু নথিতে লেখা বা deployment LIVE হওয়ার কারণে Complete হবে না।**
